@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
@@ -10,7 +11,7 @@ enum ListenStatus { stopped, connecting, buffering, playing }
 /// Every listener aims for the same small buffer, [minTarget], so devices stay
 /// close to live and to each other. The buffer is checked twice a second: too
 /// much and playback speeds up by 3%, too little and it slows down by 3%, and
-/// over half a second off it skips ahead in its buffer (or reconnects when far
+/// over a second off it skips ahead in its buffer (or reconnects when far
 /// behind). Pitch is preserved while the speed changes. On a shaky network, each dropout
 /// raises the target a little, up to [maxTarget]. If the stream drops, it
 /// reconnects on its own.
@@ -34,7 +35,8 @@ class SyncPlayer extends ChangeNotifier {
   static const minTarget = Duration(milliseconds: 750);
   static const maxTarget = Duration(milliseconds: 2000);
   static const _tolerance = Duration(milliseconds: 150);
-  static const _skipAfter = Duration(milliseconds: 500);
+  static const _skipAfter = Duration(seconds: 1);
+  static const _window = 8; // ticks: 4 seconds
   static const _jumpAfter = Duration(seconds: 3);
   static const _startAnyway = Duration(seconds: 6);
 
@@ -58,6 +60,7 @@ class SyncPlayer extends ChangeNotifier {
   Timer? _retry;
   final _waiting = Stopwatch();
   final _sinceSkip = Stopwatch();
+  final _recent = Queue<Duration>();
 
   /// Starts listening to [address], such as `192.168.1.20:8000`.
   Future<void> play(String address) async {
@@ -97,6 +100,7 @@ class SyncPlayer extends ChangeNotifier {
     _timer?.cancel();
     _retry?.cancel();
     _set(ListenStatus.connecting);
+    _recent.clear();
     await _player.setRate(1);
     // Open paused, then start once the buffer reaches the target.
     await _player.open(Media(url), play: false);
@@ -117,24 +121,31 @@ class SyncPlayer extends ChangeNotifier {
       }
       return;
     }
-    if (ahead > _target + _jumpAfter) return _reconnectSoon(now: true);
-    if (ahead > _target + _skipAfter) {
-      // Skip ahead within what's already buffered.
+    // Data arrives in bursts, so judge by the smallest buffer seen over the
+    // last few seconds; reacting to every burst made playback stutter.
+    _recent.add(ahead);
+    if (_recent.length > _window) _recent.removeFirst();
+    if (_recent.length < _window) return;
+    final lag = _recent.reduce((a, b) => a < b ? a : b);
+    delay = lag;
+    notifyListeners();
+    if (lag > _target + _jumpAfter) return _reconnectSoon(now: true);
+    if (lag > _target + _skipAfter) {
+      // Skip ahead within what's already buffered; then measure afresh.
       _sinceSkip
         ..reset()
         ..start();
-      _player.seek(state.buffer - _target);
+      _recent.clear();
+      _player.seek(state.position + lag - _target);
       return;
     }
-    final rate = switch (ahead - _target) {
+    final rate = switch (lag - _target) {
       final d when d > _tolerance => 1.03,
       final d when d < -_tolerance => 0.97,
       final d when d.abs() < const Duration(milliseconds: 50) => 1.0,
       _ => state.rate, // inside the band: keep correcting until centred
     };
     if (rate != state.rate) _player.setRate(rate);
-    delay = ahead;
-    notifyListeners();
   }
 
   void _reconnectSoon({bool now = false}) {

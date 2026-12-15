@@ -224,6 +224,7 @@ function show(text) { status.textContent = text; }
 // A fresh request always starts at the live edge.
 function start() {
   listening = true;
+  recent = [];
   button.textContent = 'Stop';
   clearTimeout(retry);
   audio.src = 'live.mp3?t=' + Date.now();
@@ -262,18 +263,26 @@ setInterval(() => {
   lastTime = audio.currentTime;
 }, 5000);
 
-// Stay near live: browsers buffer generously, so skip ahead within the
-// buffer when well behind, nudge the speed for small drift, and start over
-// if far behind.
-const TARGET = 0.8;
+// Stay near live. Browsers buffer generously and data arrives in bursts, so
+// judge by the smallest lag over the last few seconds: skip ahead when well
+// behind, nudge the speed for small drift, and start over if far behind.
+// Each stall adds a little margin on a shaky connection.
+let target = 0.8, recent = [];
+audio.addEventListener('waiting', () => {
+  if (listening && audio.currentTime > 0) target = Math.min(target + 0.25, 2);
+});
 setInterval(() => {
   if (!listening || audio.paused || !audio.buffered.length) return;
-  const end = audio.buffered.end(audio.buffered.length - 1);
-  const lag = end - audio.currentTime;
-  if (lag > TARGET + 3) return start();
-  if (lag > TARGET + 0.5) audio.currentTime = end - TARGET;
-  else if (lag > TARGET + 0.2) audio.playbackRate = 1.05;
-  else if (lag < TARGET) audio.playbackRate = 1;
+  recent.push(audio.buffered.end(audio.buffered.length - 1) - audio.currentTime);
+  if (recent.length > 4) recent.shift();
+  if (recent.length < 4) return;
+  const lag = Math.min(...recent);
+  if (lag > target + 3) return start();
+  if (lag > target + 1) {
+    audio.currentTime += lag - target;
+    recent = [];
+  } else if (lag > target + 0.2) audio.playbackRate = 1.05;
+  else if (lag < target) audio.playbackRate = 1;
 }, 1000);
 
 if ('mediaSession' in navigator) {
