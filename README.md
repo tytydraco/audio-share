@@ -47,6 +47,12 @@ Platform notes:
   x86_64 only for hosting.
 - **macOS** asks for audio-capture permission the first time you start a
   broadcast. Hosting needs macOS 14.2 or later; listening works on 12+.
+  macOS charges that permission to the app that *launched* Audio Share: run
+  from an IDE or terminal (`flutter run`), it is the IDE or terminal, which
+  gets no prompt and is silently denied, so listeners hear only silence. Open
+  the built app from Finder (or `open build/macos/Build/Products/Debug/audio_share.app`)
+  and click Allow, or add the IDE/terminal under System Settings > Privacy &
+  Security > Screen & System Audio Recording > System Audio Recording Only.
 - **Web** listeners must load the app over `http://`, since browsers block an
   `http://` stream on an `https://` page. Safari can't play Ogg Opus; use the
   host's own page (`http://host:port`), which plays MP3.
