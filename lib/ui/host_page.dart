@@ -5,6 +5,7 @@ import 'package:audio_stream/audio_stream.dart';
 
 import '../host/broadcaster.dart';
 import '../listen/sync_player.dart';
+import '../settings.dart';
 
 /// The relay that relay mode starts with; any relay can be typed in.
 const defaultRelayHost = 'ssh.tytydraco.xyz';
@@ -19,10 +20,10 @@ class HostPage extends StatefulWidget {
 
 class _HostPageState extends State<HostPage> {
   final _broadcaster = Broadcaster();
-  final _port = TextEditingController(text: '8000');
-  final _relay = TextEditingController(text: defaultRelayHost);
-  final _relayPort = TextEditingController(text: defaultRelayPort);
-  bool _useRelay = true;
+  final _port = Settings.text('host.port', '8000');
+  final _relay = Settings.text('host.relay', defaultRelayHost);
+  final _relayPort = Settings.text('host.relayPort', defaultRelayPort);
+  bool _useRelay = Settings.flag('host.useRelay', true);
 
   @override
   void dispose() {
@@ -73,7 +74,10 @@ class _HostPageState extends State<HostPage> {
               ],
               selected: {_useRelay},
               onSelectionChanged: idle
-                  ? (s) => setState(() => _useRelay = s.single)
+                  ? (s) {
+                      setState(() => _useRelay = s.single);
+                      Settings.setFlag('host.useRelay', _useRelay);
+                    }
                   : null,
             ),
             const SizedBox(height: 16),

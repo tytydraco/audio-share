@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'ui/host_page_stub.dart' if (dart.library.ffi) 'ui/host_page.dart';
+import 'settings.dart';
 import 'ui/listen_page.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  await Settings.load();
   runApp(const AudioShareApp());
 }
 
@@ -46,7 +48,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  bool _hosting = false;
+  bool _hosting = canHost && Settings.flag('home.hosting', false);
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +73,10 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
                 selected: {_hosting},
-                onSelectionChanged: (s) => setState(() => _hosting = s.single),
+                onSelectionChanged: (s) {
+                  setState(() => _hosting = s.single);
+                  Settings.setFlag('home.hosting', _hosting);
+                },
               ),
             ),
         ],

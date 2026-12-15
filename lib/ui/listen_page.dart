@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../listen/sync_player.dart';
+import '../settings.dart';
 
 class ListenPage extends StatefulWidget {
   const ListenPage({super.key});
@@ -11,7 +12,7 @@ class ListenPage extends StatefulWidget {
 
 class _ListenPageState extends State<ListenPage> {
   final _player = SyncPlayer();
-  final _address = TextEditingController();
+  final _address = Settings.text('listen.address', '');
 
   @override
   void dispose() {
