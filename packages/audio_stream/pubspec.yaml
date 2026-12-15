@@ -1,0 +1,11 @@
+name: audio_stream
+description: Live Ogg Opus and MP3 fan-out shared by the Audio Share app and relay.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

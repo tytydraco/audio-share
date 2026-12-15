@@ -43,8 +43,8 @@ class _ListenPageState extends State<ListenPage> {
               controller: _address,
               enabled: stopped,
               decoration: const InputDecoration(
-                labelText: 'Host address',
-                hintText: '192.168.1.20:8000',
+                labelText: 'Address',
+                hintText: 'live.tytydraco.xyz/room or 192.168.1.20',
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.url,

@@ -17,6 +17,18 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Shared stream package
+        working-directory: packages/audio_stream
+        run: dart pub get && dart analyze && dart test
+      - name: Relay
+        working-directory: relay
+        run: dart pub get && dart analyze && dart test
+
+  relay-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f relay/Dockerfile -t audio-share-relay .
 
   build:
     needs: test

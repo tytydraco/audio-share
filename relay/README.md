@@ -1,0 +1,62 @@
+# Audio Share relay
+
+Hosts and listeners both connect *out* to the relay, so nobody who broadcasts
+or listens ever forwards a port. Only this server has to be reachable.
+
+```
+host app ──upload──►  relay (live.tytydraco.xyz)  ◄──listen── phones, browsers, VLC
+          outgoing                                  outgoing
+```
+
+- Hosts publish to a room: `POST /<room>/publish/opus` and `/publish/mp3`.
+  The first host in a room keeps it until they stop; anyone else is refused.
+- Listeners use `https://live.tytydraco.xyz/<room>/` in a browser, or type
+  `live.tytydraco.xyz/<room>` into the app.
+- Bandwidth: each listener uses about 86 MB per hour (Opus 192 kbps); browser
+  listeners on MP3 about 144 MB per hour. Each host uploads about 230 MB per hour.
+
+## Setup on a Linux server (Docker)
+
+1. Clone this repository on the server and install Docker.
+2. Make the server reachable, using **one** of these:
+   - **Open ports 80 and 443.** On your router, forward TCP 80 and 443 to the
+     server. At your domain's DNS provider, add an `A` record for `live`
+     pointing at your public IP (`curl -4 ifconfig.me`). If your home IP
+     changes, use your DNS provider's dynamic DNS or a cron job to update it.
+     This won't work if your ISP uses carrier-grade NAT (your router's WAN IP
+     differs from `ifconfig.me`).
+   - **No open ports: Cloudflare Tunnel.** Move the domain's DNS to Cloudflare
+     (the GitHub Pages site keeps working), run `cloudflared tunnel` on the
+     server, and route `live.tytydraco.xyz` to `http://localhost:8080`. Skip
+     Caddy in that case: run only the `relay` service and publish its port
+     with `ports: ["127.0.0.1:8080:8080"]`.
+3. Start it:
+
+   ```sh
+   cd relay
+   docker compose up -d
+   ```
+
+   Caddy fetches an HTTPS certificate for `live.tytydraco.xyz` on first start.
+   Use another domain with `RELAY_DOMAIN=relay.example.com docker compose up -d`.
+
+4. Check it: `curl https://live.tytydraco.xyz/` answers `Audio Share relay`.
+
+## Without Docker
+
+```sh
+cd relay
+dart pub get
+dart compile exe bin/relay.dart -o audio-share-relay
+./audio-share-relay 8080
+```
+
+Put any HTTPS reverse proxy in front of it. It must stream responses without
+buffering (Caddy: `flush_interval -1`; nginx: `proxy_buffering off;` and
+`proxy_request_buffering off;`).
+
+## Tests
+
+```sh
+dart test   # needs ffmpeg on PATH
+```

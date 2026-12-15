@@ -64,17 +64,29 @@ class SyncPlayer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Accepts `host`, `host:port` or a full URL and returns the Opus stream URL.
+  /// Turns what a listener types into the Opus stream URL:
+  ///
+  /// * `192.168.1.20` or `192.168.1.20:8000` → a host on the same network
+  ///   (plain HTTP, port 8000 by default).
+  /// * `live.example.com/room` → a room on a relay (HTTPS).
+  /// * A full `http://` or `https://` URL is used as given.
   static String streamUrl(String address) {
-    var text = address.trim();
-    if (!text.contains('://')) text = 'http://$text';
-    final uri = Uri.parse(text);
-    return uri
-        .replace(
-          port: uri.hasPort ? uri.port : 8000,
-          path: uri.path.isEmpty || uri.path == '/' ? '/live' : uri.path,
-        )
-        .toString();
+    final text = address.trim();
+    final hasScheme = text.contains('://');
+    var uri = Uri.parse(hasScheme ? text : 'http://$text');
+    if (!hasScheme) {
+      final local =
+          uri.hasPort ||
+          uri.host == 'localhost' ||
+          InternetAddressPattern.isIp(uri.host) ||
+          !uri.host.contains('.');
+      uri = local
+          ? uri.replace(port: uri.hasPort ? uri.port : 8000)
+          : uri.replace(scheme: 'https');
+    }
+    var path = uri.path.replaceAll(RegExp(r'/+$'), '');
+    if (!RegExp(r'/live(\.\w+)?$').hasMatch(path)) path = '$path/live';
+    return uri.replace(path: path).toString();
   }
 
   Future<void> _open() async {
@@ -136,4 +148,10 @@ class SyncPlayer extends ChangeNotifier {
     _player.dispose();
     super.dispose();
   }
+}
+
+/// Recognises IPv4 and IPv6 literals without needing dart:io (web).
+abstract final class InternetAddressPattern {
+  static final _ipv4 = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$');
+  static bool isIp(String host) => _ipv4.hasMatch(host) || host.contains(':');
 }

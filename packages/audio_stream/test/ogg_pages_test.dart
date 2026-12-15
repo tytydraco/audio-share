@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:audio_share/host/ogg_pages.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:audio_stream/audio_stream.dart';
+import 'package:test/test.dart';
 
 Uint8List page(int granule, List<int> body) {
   final header = ByteData(28)

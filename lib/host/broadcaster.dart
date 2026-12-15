@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:audio_stream/audio_stream.dart';
 import 'package:flutter/foundation.dart';
 import 'package:system_audio_capture/system_audio_capture.dart';
 
@@ -10,7 +12,45 @@ import 'stream_server.dart';
 
 enum BroadcastStatus { idle, starting, live }
 
-/// Wires capture, encoder and server together for the Host screen.
+/// Where a broadcast goes.
+sealed class BroadcastTarget {}
+
+/// Serve listeners from this computer on [port] (same network, or a
+/// forwarded port).
+class DirectTarget extends BroadcastTarget {
+  DirectTarget(this.port);
+  final int port;
+}
+
+/// Push to a relay server; nobody needs an open port.
+class RelayTarget extends BroadcastTarget {
+  RelayTarget(this.server, this.room);
+
+  /// Such as `live.tytydraco.xyz` or `http://192.168.1.5:8080`.
+  final String server;
+  final String room;
+
+  /// The room's base URL. HTTPS unless the server names a scheme.
+  Uri get url {
+    final base = server.trim().contains('://')
+        ? server.trim()
+        : 'https://${server.trim()}';
+    return Uri.parse(base).replace(path: '/${room.trim().toLowerCase()}/');
+  }
+
+  /// What listeners type in, such as `live.tytydraco.xyz/myroom`.
+  String get address {
+    final u = url;
+    final host = u.hasPort && u.port != (u.scheme == 'https' ? 443 : 80)
+        ? '${u.host}:${u.port}'
+        : u.host;
+    return u.scheme == 'https'
+        ? '$host/${room.trim().toLowerCase()}'
+        : '${u.scheme}://$host/${room.trim().toLowerCase()}';
+  }
+}
+
+/// Wires capture, encoder and server (or relay) together for the Host screen.
 class Broadcaster extends ChangeNotifier {
   Broadcaster({this.run = ffmpegKitRunner});
 
@@ -28,9 +68,10 @@ class Broadcaster extends ChangeNotifier {
 
   SystemAudioCapture? _capture;
   Encoder? _encoder;
-  StreamServer? _server;
+  Future<void> Function()? _stopOutput;
+  final _subscriptions = <StreamSubscription<Object?>>[];
 
-  Future<void> start(int port) async {
+  Future<void> start(BroadcastTarget target) async {
     if (status != BroadcastStatus.idle) return;
     _set(BroadcastStatus.starting, error: null);
     try {
@@ -40,36 +81,71 @@ class Broadcaster extends ChangeNotifier {
         channels: capture.channels,
         run: run,
       );
-      final server = _server = await StreamServer.start(
-        port: port,
-        opus: encoder.opus,
-        mp3: encoder.mp3,
-      );
-      capture.pcm.listen((pcm) {
-        encoder.add(pcm);
-        level.value = max(_peak(pcm), level.value * 0.8);
-      });
-      server.listenerCounts.listen((n) {
-        listeners = n;
-        notifyListeners();
-      });
+      final Stream<int> counts;
+      switch (target) {
+        case DirectTarget(:final port):
+          final server = await StreamServer.start(
+            port: port,
+            opus: encoder.opus,
+            mp3: encoder.mp3,
+          );
+          _stopOutput = server.stop;
+          counts = server.listenerCounts;
+          addresses = await _localAddresses(port);
+        case RelayTarget():
+          final relay = RelayPublisher(
+            room: target.url,
+            opus: encoder.opus,
+            mp3: encoder.mp3,
+          );
+          _stopOutput = relay.stop;
+          counts = relay.listenerCounts;
+          addresses = [target.address];
+          _subscriptions.add(
+            relay.errors.listen((e) {
+              error = e;
+              notifyListeners();
+            }),
+          );
+      }
+      _subscriptions
+        ..add(
+          capture.pcm.listen((pcm) {
+            encoder.add(pcm);
+            level.value = max(_peak(pcm), level.value * 0.8);
+          }),
+        )
+        ..add(
+          counts.listen((n) {
+            listeners = n;
+            if (n > 0) error = null; // the relay is clearly reachable
+            notifyListeners();
+          }),
+        );
       encoder.done.then((failure) {
         if (_encoder == encoder) stop(error: failure ?? 'Encoder stopped');
       });
-      addresses = await _localAddresses(port);
       _set(BroadcastStatus.live);
     } catch (e) {
-      await stop(error: e is SocketException ? 'Port $port is in use' : '$e');
+      await stop(
+        error: e is SocketException && target is DirectTarget
+            ? 'Port ${target.port} is in use'
+            : '$e',
+      );
     }
   }
 
   Future<void> stop({String? error}) async {
-    final capture = _capture, encoder = _encoder, server = _server;
+    final capture = _capture, encoder = _encoder, stopOutput = _stopOutput;
     _capture = null;
     _encoder = null;
-    _server = null;
+    _stopOutput = null;
+    for (final s in _subscriptions) {
+      await s.cancel();
+    }
+    _subscriptions.clear();
     await capture?.stop();
-    await server?.stop();
+    await stopOutput?.call();
     await encoder?.stop();
     listeners = 0;
     level.value = 0;

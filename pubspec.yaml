@@ -7,6 +7,8 @@ environment:
   sdk: ^3.14.3
 
 dependencies:
+  audio_stream:
+    path: packages/audio_stream
   ffmpeg_kit_flutter_new_audio: ^4.0.0
   flutter:
     sdk: flutter
