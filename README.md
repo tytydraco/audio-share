@@ -62,7 +62,7 @@ Platform notes:
   macOS charges that permission to the app that *launched* Audio Share: run
   from an IDE or terminal (`flutter run`), it is the IDE or terminal, which
   gets no prompt and is silently denied, so listeners hear only silence. Open
-  the built app from Finder (or `open build/macos/Build/Products/Debug/audio_share.app`)
+  the built app from Finder (or `open "build/macos/Build/Products/Debug/Audio Share.app"`)
   and click Allow, or add the IDE/terminal under System Settings > Privacy &
   Security > Screen & System Audio Recording > System Audio Recording Only.
 - **Web:** streams are plain HTTP, so load the web app over `http://` too;
