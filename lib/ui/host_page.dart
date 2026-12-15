@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../host/broadcaster.dart';
 
 /// The relay that relay mode starts with; any relay address can be typed in.
-const defaultRelay = 'live.tytydraco.xyz';
+const defaultRelay = 'ssh.tytydraco.xyz';
 
 class HostPage extends StatefulWidget {
   const HostPage({super.key});
