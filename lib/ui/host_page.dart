@@ -118,7 +118,30 @@ class _HostPageState extends State<HostPage> {
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: b.muted ? 'Unmute' : 'Mute',
+                  icon: Icon(b.muted ? Icons.volume_off : Icons.volume_up),
+                  onPressed: () => b.muted = !b.muted,
+                ),
+                Expanded(
+                  child: Slider(
+                    value: b.volume,
+                    onChanged: b.muted ? null : (v) => b.volume = v,
+                  ),
+                ),
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    b.muted ? 'Muted' : '${(b.volume * 100).round()}%',
+                    textAlign: TextAlign.end,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             if (live) ...[
               Text(
                 '${b.listeners} listening',

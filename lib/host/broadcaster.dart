@@ -50,8 +50,26 @@ class Broadcaster extends ChangeNotifier {
   /// Addresses listeners can use, such as `192.168.1.20:8000`.
   List<String> addresses = const [];
 
-  /// Peak level of the captured audio, 0 to 1, with a short decay.
+  /// Peak level of the audio being sent, 0 to 1, with a short decay.
   final level = ValueNotifier<double>(0);
+
+  /// Output volume, 0 to 1; changes apply live.
+  double get volume => _volume;
+  set volume(double value) {
+    _volume = value;
+    notifyListeners();
+  }
+
+  double _volume = 1;
+
+  /// Sends silence while true, without stopping the broadcast.
+  bool get muted => _muted;
+  set muted(bool value) {
+    _muted = value;
+    notifyListeners();
+  }
+
+  bool _muted = false;
 
   SystemAudioCapture? _capture;
   Encoder? _encoder;
@@ -98,6 +116,7 @@ class Broadcaster extends ChangeNotifier {
       _subscriptions
         ..add(
           capture.pcm.listen((pcm) {
+            _applyGain(pcm);
             encoder.add(pcm);
             level.value = max(_peak(pcm), level.value * 0.8);
           }),
@@ -143,6 +162,15 @@ class Broadcaster extends ChangeNotifier {
     status = s;
     this.error = error;
     notifyListeners();
+  }
+
+  void _applyGain(Float32List pcm) {
+    // Squared, so the slider feels even to the ear.
+    final gain = _muted ? 0.0 : _volume * _volume;
+    if (gain == 1) return;
+    for (var i = 0; i < pcm.length; i++) {
+      pcm[i] *= gain;
+    }
   }
 
   static double _peak(Float32List pcm) {
