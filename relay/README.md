@@ -27,9 +27,9 @@ host app ──upload──►  relay (live.tytydraco.xyz)  ◄──listen─�
      differs from `ifconfig.me`).
    - **No open ports: Cloudflare Tunnel.** Move the domain's DNS to Cloudflare
      (the GitHub Pages site keeps working), run `cloudflared tunnel` on the
-     server, and route `live.tytydraco.xyz` to `http://localhost:8000`. Skip
+     server, and route `live.tytydraco.xyz` to `http://localhost:8080`. Skip
      Caddy in that case: run only the `relay` service and publish its port
-     with `ports: ["127.0.0.1:8000:8000"]`.
+     with `ports: ["127.0.0.1:8080:8080"]`.
 3. Start it:
 
    ```sh
@@ -57,7 +57,7 @@ sudo systemctl enable --now audio-share-relay
 journalctl -u audio-share-relay -f    # logs
 ```
 
-It listens on port 8000; change `PORT` in the unit file to use another.
+It listens on port 8080; change `PORT` in the unit file to use another.
 To update later, rebuild, reinstall the binary and run
 `sudo systemctl restart audio-share-relay`.
 
@@ -66,7 +66,7 @@ Put an HTTPS reverse proxy in front of it. With Caddy (`sudo apt install caddy`)
 
 ```
 live.tytydraco.xyz {
-	reverse_proxy localhost:8000 {
+	reverse_proxy localhost:8080 {
 		flush_interval -1
 	}
 }

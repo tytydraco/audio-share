@@ -16,7 +16,7 @@ After=network-online.target
 
 [Service]
 ExecStart=/usr/local/bin/audio-share-relay
-Environment=PORT=8000
+Environment=PORT=8080
 Restart=always
 RestartSec=2
 

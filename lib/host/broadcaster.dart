@@ -26,7 +26,7 @@ class DirectTarget extends BroadcastTarget {
 class RelayTarget extends BroadcastTarget {
   RelayTarget(this.server, this.room);
 
-  /// Such as `live.tytydraco.xyz` or `http://192.168.1.5:8000`.
+  /// Such as `live.tytydraco.xyz` or `http://192.168.1.5:8080`.
   final String server;
   final String room;
 

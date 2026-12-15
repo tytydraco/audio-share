@@ -14,7 +14,7 @@ class Relay {
   }
 
   static Future<Relay> start({
-    int port = 8000,
+    int port = 8080,
     InternetAddress? address,
   }) async =>
       Relay._(await HttpServer.bind(address ?? InternetAddress.anyIPv4, port));
