@@ -1,0 +1,25 @@
+name: audio_share
+description: Broadcast a computer's system audio to listeners on any device.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  ffmpeg_kit_flutter_new_audio: ^4.0.0
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+  media_kit: ^1.2.6
+  media_kit_libs_audio: ^1.0.7
+  system_audio_capture:
+    path: packages/system_audio_capture
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

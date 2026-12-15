@@ -1,0 +1,5 @@
+Copyright (c) 2026 Audio Share contributors.
+
+The plugin's own code may be used under the MIT license. It bundles miniaudio
+(src/third_party/miniaudio.h), which is public domain or MIT-0; see the notice
+at the end of that file.

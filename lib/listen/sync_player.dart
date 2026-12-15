@@ -1,0 +1,139 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:media_kit/media_kit.dart';
+
+enum ListenStatus { stopped, connecting, buffering, playing }
+
+/// Plays a host's live stream a fixed delay behind real time.
+///
+/// Every listener aims for the same buffer, [target], so devices stay within
+/// a fraction of a second of each other. The buffer is checked twice a second:
+/// too much and playback speeds up by 3% (6% when over a second off), too
+/// little and it slows down by 3%, far too much and it jumps to the live edge.
+/// Pitch is preserved while the speed changes. If the stream drops, it
+/// reconnects on its own.
+class SyncPlayer extends ChangeNotifier {
+  SyncPlayer() {
+    _player.stream.error.listen((_) => _reconnectSoon());
+    _player.stream.completed.listen((done) {
+      if (done) _reconnectSoon();
+    });
+  }
+
+  static const target = Duration(milliseconds: 1500);
+  static const _tolerance = Duration(milliseconds: 250);
+  static const _jumpAfter = Duration(seconds: 4);
+  static const _startAnyway = Duration(seconds: 6);
+
+  final _player = Player(
+    configuration: const PlayerConfiguration(
+      title: 'Audio Share',
+      bufferSize: 4 * 1024 * 1024,
+    ),
+  );
+
+  ListenStatus status = ListenStatus.stopped;
+
+  /// How far behind the host playback is, once playing.
+  Duration delay = Duration.zero;
+
+  double get volume => _player.state.volume;
+
+  String? _url;
+  Timer? _timer;
+  Timer? _retry;
+  final _waiting = Stopwatch();
+
+  /// Starts listening to [address], such as `192.168.1.20:8000`.
+  Future<void> play(String address) async {
+    _url = streamUrl(address);
+    await _open();
+  }
+
+  Future<void> stop() async {
+    _url = null;
+    _timer?.cancel();
+    _retry?.cancel();
+    await _player.stop();
+    _set(ListenStatus.stopped);
+  }
+
+  Future<void> setVolume(double volume) async {
+    await _player.setVolume(volume);
+    notifyListeners();
+  }
+
+  /// Accepts `host`, `host:port` or a full URL and returns the Opus stream URL.
+  static String streamUrl(String address) {
+    var text = address.trim();
+    if (!text.contains('://')) text = 'http://$text';
+    final uri = Uri.parse(text);
+    return uri
+        .replace(
+          port: uri.hasPort ? uri.port : 8000,
+          path: uri.path.isEmpty || uri.path == '/' ? '/live' : uri.path,
+        )
+        .toString();
+  }
+
+  Future<void> _open() async {
+    final url = _url;
+    if (url == null) return;
+    _timer?.cancel();
+    _retry?.cancel();
+    _set(ListenStatus.connecting);
+    await _player.setRate(1);
+    // Open paused, then start once the buffer reaches the target.
+    await _player.open(Media(url), play: false);
+    _waiting
+      ..reset()
+      ..start();
+    _timer = Timer.periodic(const Duration(milliseconds: 500), (_) => _tick());
+  }
+
+  void _tick() {
+    final state = _player.state;
+    final ahead = state.buffer - state.position;
+    if (status != ListenStatus.playing) {
+      if (ahead > Duration.zero) _set(ListenStatus.buffering);
+      if (ahead >= target || _waiting.elapsed > _startAnyway) {
+        _player.play();
+        _set(ListenStatus.playing);
+      }
+      return;
+    }
+    if (ahead > target + _jumpAfter) return _reconnectSoon(now: true);
+    final rate = switch (ahead - target) {
+      final d when d > const Duration(seconds: 1) => 1.06,
+      final d when d > _tolerance => 1.03,
+      final d when d < -_tolerance => 0.97,
+      final d when d.abs() < const Duration(milliseconds: 50) => 1.0,
+      _ => state.rate, // inside the band: keep correcting until centred
+    };
+    if (rate != state.rate) _player.setRate(rate);
+    delay = ahead;
+    notifyListeners();
+  }
+
+  void _reconnectSoon({bool now = false}) {
+    if (_url == null || (_retry?.isActive ?? false)) return;
+    _timer?.cancel();
+    _set(ListenStatus.connecting);
+    _retry = Timer(now ? Duration.zero : const Duration(seconds: 2), _open);
+  }
+
+  void _set(ListenStatus s) {
+    if (status == s) return;
+    status = s;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _retry?.cancel();
+    _player.dispose();
+    super.dispose();
+  }
+}
