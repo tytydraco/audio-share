@@ -7,11 +7,12 @@ enum ListenStatus { stopped, connecting, buffering, playing }
 
 /// Plays a host's live stream a fixed delay behind real time.
 ///
-/// Every listener aims for the same buffer, [target], so devices stay within
-/// a fraction of a second of each other. The buffer is checked twice a second:
-/// too much and playback speeds up by 3% (6% when over a second off), too
-/// little and it slows down by 3%, far too much and it jumps to the live edge.
-/// Pitch is preserved while the speed changes. If the stream drops, it
+/// Every listener aims for the same small buffer, [minTarget], so devices stay
+/// close to live and to each other. The buffer is checked twice a second: too
+/// much and playback speeds up by 3%, too little and it slows down by 3%, and
+/// over half a second off it skips ahead in its buffer (or reconnects when far
+/// behind). Pitch is preserved while the speed changes. On a shaky network, each dropout
+/// raises the target a little, up to [maxTarget]. If the stream drops, it
 /// reconnects on its own.
 class SyncPlayer extends ChangeNotifier {
   SyncPlayer() {
@@ -19,11 +20,22 @@ class SyncPlayer extends ChangeNotifier {
     _player.stream.completed.listen((done) {
       if (done) _reconnectSoon();
     });
+    _player.stream.buffering.listen((buffering) {
+      final skipping = _sinceSkip.elapsed < const Duration(seconds: 2);
+      if (buffering &&
+          !skipping &&
+          status == ListenStatus.playing &&
+          _target < maxTarget) {
+        _target += const Duration(milliseconds: 250);
+      }
+    });
   }
 
-  static const target = Duration(milliseconds: 1500);
-  static const _tolerance = Duration(milliseconds: 250);
-  static const _jumpAfter = Duration(seconds: 4);
+  static const minTarget = Duration(milliseconds: 750);
+  static const maxTarget = Duration(milliseconds: 2000);
+  static const _tolerance = Duration(milliseconds: 150);
+  static const _skipAfter = Duration(milliseconds: 500);
+  static const _jumpAfter = Duration(seconds: 3);
   static const _startAnyway = Duration(seconds: 6);
 
   final _player = Player(
@@ -41,13 +53,16 @@ class SyncPlayer extends ChangeNotifier {
   double get volume => _player.state.volume;
 
   String? _url;
+  Duration _target = minTarget;
   Timer? _timer;
   Timer? _retry;
   final _waiting = Stopwatch();
+  final _sinceSkip = Stopwatch();
 
   /// Starts listening to [address], such as `192.168.1.20:8000`.
   Future<void> play(String address) async {
     _url = streamUrl(address);
+    _target = minTarget;
     await _open();
   }
 
@@ -109,15 +124,22 @@ class SyncPlayer extends ChangeNotifier {
     final ahead = state.buffer - state.position;
     if (status != ListenStatus.playing) {
       if (ahead > Duration.zero) _set(ListenStatus.buffering);
-      if (ahead >= target || _waiting.elapsed > _startAnyway) {
+      if (ahead >= _target || _waiting.elapsed > _startAnyway) {
         _player.play();
         _set(ListenStatus.playing);
       }
       return;
     }
-    if (ahead > target + _jumpAfter) return _reconnectSoon(now: true);
-    final rate = switch (ahead - target) {
-      final d when d > const Duration(seconds: 1) => 1.06,
+    if (ahead > _target + _jumpAfter) return _reconnectSoon(now: true);
+    if (ahead > _target + _skipAfter) {
+      // Skip ahead within what's already buffered.
+      _sinceSkip
+        ..reset()
+        ..start();
+      _player.seek(state.buffer - _target);
+      return;
+    }
+    final rate = switch (ahead - _target) {
       final d when d > _tolerance => 1.03,
       final d when d < -_tolerance => 0.97,
       final d when d.abs() < const Duration(milliseconds: 50) => 1.0,

@@ -42,10 +42,10 @@ class Encoder {
       // Input: raw interleaved float PCM.
       '-f', 'f32le', '-ar', '$sampleRate', '-ac', '$channels',
       '-i', url(servers[0]),
-      // Output 1: Ogg Opus, small pages so new listeners join quickly.
+      // Output 1: Ogg Opus in 40 ms pages, so audio leaves as soon as it's encoded.
       '-map', '0:a', '-c:a', 'libopus', '-b:a', opusBitrate,
       '-application', 'audio', '-frame_duration', '20', '-ar', '48000',
-      '-page_duration', '100000', '-flush_packets', '1',
+      '-page_duration', '40000', '-flush_packets', '1',
       '-f', 'ogg', url(servers[1]),
       // Output 2: constant-bitrate MP3 for browsers and generic players.
       '-map', '0:a', '-c:a', 'libmp3lame', '-b:a', mp3Bitrate, '-ar', '48000',

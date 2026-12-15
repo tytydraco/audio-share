@@ -266,6 +266,20 @@ setInterval(() => {
   lastTime = audio.currentTime;
 }, 5000);
 
+// Stay near live: browsers buffer generously, so skip ahead within the
+// buffer when well behind, nudge the speed for small drift, and start over
+// if far behind.
+const TARGET = 0.8;
+setInterval(() => {
+  if (!listening || audio.paused || !audio.buffered.length) return;
+  const end = audio.buffered.end(audio.buffered.length - 1);
+  const lag = end - audio.currentTime;
+  if (lag > TARGET + 3) return start();
+  if (lag > TARGET + 0.5) audio.currentTime = end - TARGET;
+  else if (lag > TARGET + 0.2) audio.playbackRate = 1.05;
+  else if (lag < TARGET) audio.playbackRate = 1;
+}, 1000);
+
 if ('mediaSession' in navigator) {
   navigator.mediaSession.metadata = new MediaMetadata({
     title: room ? 'Audio Share: ' + room : 'Audio Share',
