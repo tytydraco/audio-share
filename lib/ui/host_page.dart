@@ -7,7 +7,7 @@ import '../host/broadcaster.dart';
 import '../listen/sync_player.dart';
 
 /// The relay that relay mode starts with; any relay address can be typed in.
-const defaultRelay = 'ssh.tytydraco.xyz';
+const defaultRelay = 'http://ssh.tytydraco.xyz';
 
 class HostPage extends StatefulWidget {
   const HostPage({super.key});
