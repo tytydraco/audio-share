@@ -30,23 +30,25 @@ class RelayTarget extends BroadcastTarget {
   final String server;
   final String room;
 
-  /// The room's base URL. HTTPS unless the server names a scheme.
+  /// The room's base URL. Without a scheme, a bare domain means HTTPS (a
+  /// relay behind a proxy such as Caddy) and `host:port` means plain HTTP
+  /// (the relay itself), matching how the Listen screen reads addresses.
   Uri get url {
-    final base = server.trim().contains('://')
-        ? server.trim()
-        : 'https://${server.trim()}';
-    return Uri.parse(base).replace(path: '/${room.trim().toLowerCase()}/');
+    final text = server.trim();
+    var uri = Uri.parse(text.contains('://') ? text : 'http://$text');
+    if (!text.contains('://') && !uri.hasPort) {
+      uri = uri.replace(scheme: 'https');
+    }
+    return uri.replace(path: '/${room.trim().toLowerCase()}/');
   }
 
-  /// What listeners type in, such as `live.tytydraco.xyz/myroom`.
+  /// What listeners type in, such as `live.tytydraco.xyz/myroom` or
+  /// `relay.example.com:8080/myroom`.
   String get address {
     final u = url;
-    final host = u.hasPort && u.port != (u.scheme == 'https' ? 443 : 80)
-        ? '${u.host}:${u.port}'
-        : u.host;
-    return u.scheme == 'https'
-        ? '$host/${room.trim().toLowerCase()}'
-        : '${u.scheme}://$host/${room.trim().toLowerCase()}';
+    final path = '${u.host}${u.hasPort ? ':${u.port}' : ''}${u.path}';
+    final short = (u.scheme == 'https') == !u.hasPort;
+    return short ? path.replaceAll(RegExp(r'/$'), '') : '${u.scheme}://$path';
   }
 }
 

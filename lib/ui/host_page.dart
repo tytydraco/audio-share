@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../host/broadcaster.dart';
+import '../listen/sync_player.dart';
 
 /// The relay that relay mode starts with; any relay address can be typed in.
 const defaultRelay = 'ssh.tytydraco.xyz';
@@ -130,7 +131,7 @@ class _HostPageState extends State<HostPage> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: SelectableText(address),
-                  subtitle: Text('Browser or VLC: ${_webLink(address)}'),
+                  subtitle: Text('In a browser: ${_webLink(address)}'),
                   trailing: IconButton(
                     tooltip: 'Copy',
                     icon: const Icon(Icons.copy),
@@ -147,9 +148,11 @@ class _HostPageState extends State<HostPage> {
     );
   }
 
-  String _webLink(String address) => _useRelay
-      ? (address.contains('://') ? '$address/' : 'https://$address/')
-      : 'http://$address/live.mp3';
+  /// The player page for [address], for browsers and VLC.
+  static String _webLink(String address) {
+    final stream = SyncPlayer.streamUrl(address);
+    return stream.substring(0, stream.length - 'live'.length);
+  }
 
   Widget _field(
     TextEditingController controller,
