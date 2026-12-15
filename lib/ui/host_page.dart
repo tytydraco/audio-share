@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../host/broadcaster.dart';
 import '../listen/sync_player.dart';
 
-/// The relay that relay mode starts with; any relay address can be typed in.
-const defaultRelay = 'ssh.tytydraco.xyz:8080';
+/// The relay that relay mode starts with; any relay can be typed in. Leave
+/// the port empty for a relay behind HTTPS on 443.
+const defaultRelayHost = 'ssh.tytydraco.xyz';
+const defaultRelayPort = '8080';
 
 class HostPage extends StatefulWidget {
   const HostPage({super.key});
@@ -17,13 +19,14 @@ class HostPage extends StatefulWidget {
 class _HostPageState extends State<HostPage> {
   final _broadcaster = Broadcaster();
   final _port = TextEditingController(text: '8000');
-  final _relay = TextEditingController(text: defaultRelay);
+  final _relay = TextEditingController(text: defaultRelayHost);
+  final _relayPort = TextEditingController(text: defaultRelayPort);
   bool _useRelay = true;
 
   @override
   void dispose() {
     _broadcaster.dispose();
-    for (final c in [_port, _relay]) {
+    for (final c in [_port, _relay, _relayPort]) {
       c.dispose();
     }
     super.dispose();
@@ -33,7 +36,9 @@ class _HostPageState extends State<HostPage> {
     if (_broadcaster.status != BroadcastStatus.idle) {
       _broadcaster.stop();
     } else if (_useRelay) {
-      _broadcaster.start(RelayTarget(_relay.text));
+      final port = _relayPort.text.trim();
+      final host = _relay.text.trim();
+      _broadcaster.start(RelayTarget(port.isEmpty ? host : '$host:$port'));
     } else {
       _broadcaster.start(DirectTarget(int.tryParse(_port.text) ?? 8000));
     }
@@ -72,7 +77,23 @@ class _HostPageState extends State<HostPage> {
             ),
             const SizedBox(height: 16),
             if (_useRelay)
-              _field(_relay, 'Relay server', enabled: idle)
+              Row(
+                children: [
+                  Expanded(
+                    child: _field(_relay, 'Relay server', enabled: idle),
+                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 110,
+                    child: _field(
+                      _relayPort,
+                      'Port',
+                      enabled: idle,
+                      format: FilteringTextInputFormatter.digitsOnly,
+                    ),
+                  ),
+                ],
+              )
             else
               _field(
                 _port,
