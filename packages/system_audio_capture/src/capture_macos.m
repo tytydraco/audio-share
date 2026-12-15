@@ -93,7 +93,7 @@ int sac_start(void) {
       NSString* outputID = CFBridgingRelease(outputUID);
 
       NSDictionary* aggregate = @{
-        @kAudioAggregateDeviceNameKey : @"Audio Share",
+        @kAudioAggregateDeviceNameKey : @"Radio Host",
         @kAudioAggregateDeviceUIDKey : [NSUUID UUID].UUIDString,
         @kAudioAggregateDeviceMainSubDeviceKey : outputID,
         @kAudioAggregateDeviceIsPrivateKey : @YES,

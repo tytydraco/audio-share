@@ -1,0 +1,37 @@
+name: radio_host
+description: Broadcast a computer's system audio to Radio Client listeners.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  audio_stream:
+    path: ../../packages/audio_stream
+  ffmpeg_kit_flutter_new_audio: ^4.0.0
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+  shared_preferences: ^2.5.6
+  system_audio_capture:
+    path: ../../packages/system_audio_capture
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  icons_launcher: ^3.1.0
+
+flutter:
+  uses-material-design: true
+
+# App icons: dart run icons_launcher:create
+icons_launcher:
+  image_path: ../../assets/icon/icon.png
+  platforms:
+    macos:
+      enable: true
+      image_path: ../../assets/icon/macos.png
+    windows:
+      enable: true

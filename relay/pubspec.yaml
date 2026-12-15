@@ -1,5 +1,5 @@
 name: audio_share_relay
-description: Relays Audio Share broadcasts so nobody needs to open a port.
+description: Relays Radio Host broadcasts so nobody needs to open a port.
 version: 0.1.0
 publish_to: none
 

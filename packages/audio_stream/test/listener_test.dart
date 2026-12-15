@@ -11,7 +11,7 @@ void main() {
         'Windows · Edge',
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0':
         'Mac · Firefox',
-    'AudioShare (Android)': 'Audio Share app · Android',
+    'RadioClient (Android)': 'Radio Client · Android',
     'VLC/3.0.21 LibVLC/3.0.21': 'VLC',
     'Lavf/61.7.100': 'FFmpeg',
     null: 'Unknown',

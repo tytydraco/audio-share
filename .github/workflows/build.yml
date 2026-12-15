@@ -14,9 +14,12 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
+      - name: Radio Host
+        working-directory: apps/host
+        run: flutter pub get && flutter analyze && flutter test
+      - name: Radio Client
+        working-directory: apps/client
+        run: flutter pub get && flutter analyze
       - name: Shared stream package
         working-directory: packages/audio_stream
         run: dart pub get && dart analyze && dart test
@@ -36,12 +39,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, target: linux, out: build/linux/x64/release/bundle }
-          - { os: windows-latest, target: windows, out: build/windows/x64/runner/Release }
-          - { os: macos-latest, target: macos, out: build/macos/Build/Products/Release }
-          - { os: ubuntu-latest, target: apk, out: build/app/outputs/flutter-apk }
-          - { os: ubuntu-latest, target: web, out: build/web }
+          - { app: host, os: ubuntu-latest, target: linux, out: build/linux/x64/release/bundle }
+          - { app: host, os: windows-latest, target: windows, out: build/windows/x64/runner/Release }
+          - { app: host, os: macos-latest, target: macos, out: build/macos/Build/Products/Release }
+          - { app: client, os: ubuntu-latest, target: linux, out: build/linux/x64/release/bundle }
+          - { app: client, os: windows-latest, target: windows, out: build/windows/x64/runner/Release }
+          - { app: client, os: macos-latest, target: macos, out: build/macos/Build/Products/Release }
+          - { app: client, os: ubuntu-latest, target: apk, out: build/app/outputs/flutter-apk }
+          - { app: client, os: ubuntu-latest, target: web, out: build/web, flags: --no-web-resources-cdn }
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -54,8 +63,8 @@ jobs:
       - if: matrix.target == 'apk'
         uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      - run: flutter build ${{ matrix.target }} --release
+      - run: flutter build ${{ matrix.target }} --release ${{ matrix.flags }}
       - uses: actions/upload-artifact@v4
         with:
-          name: audio-share-${{ matrix.target }}
-          path: ${{ matrix.out }}
+          name: radio-${{ matrix.app }}-${{ matrix.target }}
+          path: apps/${{ matrix.app }}/${{ matrix.out }}

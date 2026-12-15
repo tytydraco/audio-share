@@ -1,16 +1,18 @@
-# Audio Share
+# Radio Host & Radio Client
 
 Broadcast everything your computer is playing to listeners on any device, like
-a one-way walkie-talkie. One desktop hosts; phones, tablets, browsers and other
-computers listen.
+a one-way walkie-talkie. Two apps, with the same icon:
 
-- **Host** (Linux, Windows, macOS 14.2+): captures system audio and streams it
-  as Ogg Opus 192 kbps (`live`) and MP3 320 kbps (`live.mp3`).
-- **Listen** (Android, iOS, Linux, Windows, macOS, web): enter the address the
-  host shows and press Listen. Every app listener holds the same 1.5 s buffer, so devices
-  stay within a fraction of a second of each other.
+- **Radio Host** (`apps/host`; Linux, Windows, macOS 14.2+): captures system
+  audio and streams it as Ogg Opus 192 kbps (`live`) and MP3 320 kbps
+  (`live.mp3`).
+- **Radio Client** (`apps/client`; Android, iOS, Linux, Windows, macOS, web): a
+  small listener. Enter the address the host shows and press Listen. Every
+  listener holds the same short buffer (about 0.75 s), so devices stay within
+  a fraction of a second of each other. It keeps playing with the screen off
+  on phones and in mobile browsers, with lock-screen controls.
 - **No app?** Open the relay in any browser (`http://ssh.tytydraco.xyz:8080/`),
-  or play its `live.mp3` in VLC.
+  or play its `live.mp3` in VLC. The page shows whether anyone is live.
 
 ## Relay or direct
 
@@ -24,17 +26,17 @@ computers listen.
 ## How it works
 
 ```
-system audio ─► capture (native) ─► ffmpeg_kit ─► HTTP server ─► listeners
-                float PCM, 48 kHz   Opus + MP3     one port       media_kit
+system audio ─► capture (native) ─► ffmpeg_kit ─► HTTP server ─► Radio Client
+                float PCM, 48 kHz   Opus + MP3     or relay       or a browser
 ```
 
 | Part | Code |
 |---|---|
 | Capture | `packages/system_audio_capture`: miniaudio (PulseAudio/PipeWire monitor on Linux, WASAPI loopback on Windows), Core Audio process tap on macOS |
-| Encode | `lib/host/encoder.dart`: one ffmpeg run, PCM in and both streams out over loopback TCP |
-| Serve | `packages/audio_stream`: a `Room` that fans a broadcast out to listeners, who join at the live edge; listeners more than about 6 s behind are dropped. Used directly by the host (`lib/host/stream_server.dart`) and by the relay (`relay/`) |
+| Encode | `apps/host/lib/encoder.dart`: one ffmpeg run, PCM in and both streams out over loopback TCP |
+| Serve | `packages/audio_stream`: a `Room` that fans a broadcast out to listeners, who join at the live edge; listeners more than about 6 s behind are dropped. Used directly by the host (`apps/host/lib/stream_server.dart`) and by the relay (`relay/`) |
 | Relay upload | `RelayPublisher` in `packages/audio_stream`: two long HTTP uploads that reconnect on their own |
-| Listen | `lib/listen/sync_player.dart`: media_kit with buffer-based speed correction and auto-reconnect |
+| Listen | `apps/client/lib/sync_player.dart`: buffer-based speed correction and auto-reconnect. Plays through media_kit on native platforms and a plain `<audio>` element on the web (`apps/client/lib/platform/`); audio_service keeps phones playing in the background |
 
 There is no authentication: anyone who knows the address can listen. The
 host sees each listener's IP address, device and browser (from its
@@ -43,39 +45,43 @@ User-Agent), stream format and when they joined; the same list is at
 
 ## Building
 
-Install [Flutter](https://docs.flutter.dev/get-started/install) (stable), then:
+Install [Flutter](https://docs.flutter.dev/get-started/install) (stable), then
+build either app from its folder:
 
 ```sh
-flutter pub get
-flutter run -d linux     # or windows, macos, android, ios, chrome
+cd apps/host   && flutter run -d linux     # or windows, macos
+cd apps/client && flutter run -d android   # or ios, linux, windows, macos, chrome
 ```
 
 Platform notes:
 
 - **Linux** needs `clang cmake ninja-build pkg-config libgtk-3-dev
-  libjson-glib-dev libmpv-dev` to build, and PulseAudio or PipeWire
-  (with pipewire-pulse) to host. x86_64 only for hosting.
+  libjson-glib-dev` to build, plus `libmpv-dev` for Radio Client. Radio Host
+  needs PulseAudio or PipeWire (with pipewire-pulse) and x86_64.
 - **Windows** needs Visual Studio 2022 with "Desktop development with C++".
-  x86_64 only for hosting.
-- **macOS** asks for audio-capture permission the first time you start a
-  broadcast. Hosting needs macOS 14.2 or later; listening works on 12+.
-  macOS charges that permission to the app that *launched* Audio Share: run
+  Radio Host is x86_64 only.
+- **macOS:** Radio Host asks for audio-capture permission the first time you
+  start a broadcast, and needs macOS 14.2 or later; Radio Client works on 12+.
+  macOS charges that permission to the app that *launched* Radio Host: run
   from an IDE or terminal (`flutter run`), it is the IDE or terminal, which
   gets no prompt and is silently denied, so listeners hear only silence. Open
-  the built app from Finder (or `open "build/macos/Build/Products/Debug/Audio Share.app"`)
+  the built app from Finder (or `open "apps/host/build/macos/Build/Products/Debug/Radio Host.app"`)
   and click Allow, or add the IDE/terminal under System Settings > Privacy &
   Security > Screen & System Audio Recording > System Audio Recording Only.
-- **Web:** streams are plain HTTP, so load the web app over `http://` too;
-  browsers block an `http://` stream on an `https://` page. Safari can't play
-  Ogg Opus; send Safari users the relay's page, which plays MP3.
+- **Web:** build with `flutter build web --no-web-resources-cdn` and serve
+  `build/web` over `http://`; browsers block an `http://` stream on an
+  `https://` page. The web client plays MP3, so it works in Safari too.
 
-Every push builds all platforms in GitHub Actions; download the builds from
-the run's artifacts.
+App icons come from `assets/icon`; after changing them, run
+`dart run icons_launcher:create` in each app folder.
+
+Every push builds both apps for all their platforms in GitHub Actions;
+download the builds from the run's artifacts.
 
 ## Tests
 
 ```sh
-flutter test                                  # app; needs ffmpeg on PATH
+(cd apps/host && flutter test)                # needs ffmpeg on PATH
 (cd packages/audio_stream && dart test)
 (cd relay && dart test)                       # relay end to end; needs ffmpeg
 ```

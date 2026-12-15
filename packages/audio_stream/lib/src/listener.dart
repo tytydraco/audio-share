@@ -17,7 +17,7 @@ class ListenerInfo {
   /// IP address.
   final String address;
 
-  /// Such as `iPhone · Safari` or `Audio Share app · Android`.
+  /// Such as `iPhone · Safari` or `Radio Client · Android`.
   final String device;
 
   /// `Opus` or `MP3`.
@@ -37,8 +37,8 @@ class ListenerInfo {
   static String describe(String? userAgent) {
     final ua = userAgent ?? '';
     if (ua.isEmpty) return 'Unknown';
-    final app = RegExp(r'^AudioShare \((\w+)\)').firstMatch(ua);
-    if (app != null) return 'Audio Share app · ${app[1]}';
+    final app = RegExp(r'^RadioClient \((\w+)\)').firstMatch(ua);
+    if (app != null) return 'Radio Client · ${app[1]}';
     final os = switch (ua) {
       _ when ua.contains('iPhone') => 'iPhone',
       _ when ua.contains('iPad') => 'iPad',

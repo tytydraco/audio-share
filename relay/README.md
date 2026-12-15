@@ -1,17 +1,17 @@
-# Audio Share relay
+# Radio relay
 
 Hosts and listeners both connect *out* to the relay, so nobody who broadcasts
 or listens ever forwards a port. Only this server has to be reachable.
 
 ```
-host app ──upload──►  relay (ssh.tytydraco.xyz:8080)  ◄──listen── phones, browsers, VLC
+Radio Host ──upload──►  relay (ssh.tytydraco.xyz:8080)  ◄──listen── phones, browsers, VLC
           outgoing                                  outgoing
 ```
 
 - One broadcast at a time. The host publishes with `POST /publish/opus` and
   `/publish/mp3`, and keeps the relay until they stop; any other host is
   refused meanwhile.
-- Listeners type `ssh.tytydraco.xyz:8080` into the app, or open
+- Listeners type `ssh.tytydraco.xyz:8080` into Radio Client, or open
   `http://ssh.tytydraco.xyz:8080/` in a browser. The page stays up between
   broadcasts and starts playing when a host goes live.
 - Bandwidth: each listener uses about 86 MB per hour (Opus 192 kbps); browser
