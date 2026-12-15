@@ -44,14 +44,35 @@ host app ──upload──►  relay (live.tytydraco.xyz)  ◄──listen─�
 
 ## Without Docker
 
+Build the relay and run it at boot with systemd:
+
 ```sh
 cd relay
 dart pub get
 dart compile exe bin/relay.dart -o audio-share-relay
-./audio-share-relay 8080
+sudo install -m 755 audio-share-relay /usr/local/bin/
+sudo cp systemd/audio-share-relay.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now audio-share-relay
+journalctl -u audio-share-relay -f    # logs
 ```
 
-Put any HTTPS reverse proxy in front of it. It must stream responses without
+It listens on port 8080; change `PORT` in the unit file to use another.
+To update later, rebuild, reinstall the binary and run
+`sudo systemctl restart audio-share-relay`.
+
+Put an HTTPS reverse proxy in front of it. With Caddy (`sudo apt install caddy`),
+`/etc/caddy/Caddyfile` is just:
+
+```
+live.tytydraco.xyz {
+	reverse_proxy localhost:8080 {
+		flush_interval -1
+	}
+}
+```
+
+Any other proxy works too. It must stream responses without
 buffering (Caddy: `flush_interval -1`; nginx: `proxy_buffering off;` and
 `proxy_request_buffering off;`).
 

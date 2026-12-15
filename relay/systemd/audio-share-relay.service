@@ -1,0 +1,38 @@
+# Runs the Audio Share relay at boot.
+#
+# Install (from the repository root):
+#   cd relay && dart pub get && dart compile exe bin/relay.dart -o audio-share-relay
+#   sudo install -m 755 audio-share-relay /usr/local/bin/
+#   sudo cp systemd/audio-share-relay.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now audio-share-relay
+#
+# Logs: journalctl -u audio-share-relay -f
+
+[Unit]
+Description=Audio Share relay
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/audio-share-relay
+Environment=PORT=8080
+Restart=always
+RestartSec=2
+
+# The relay needs no privileges or files of its own.
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
