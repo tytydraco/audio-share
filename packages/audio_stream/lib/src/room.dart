@@ -11,12 +11,18 @@ import 'ogg_pages.dart';
 /// Paths, relative to wherever the room is mounted:
 /// * `live`     Ogg Opus, used by the app and modern browsers.
 /// * `live.mp3` MP3, for Safari, VLC and anything else.
-/// * `status`   `{"count": n, "listeners": [...]}`, see [ListenerInfo].
+/// * `status`   `{"live": bool, "count": n, "listeners": [...]}`, see
+///   [ListenerInfo].
 /// * (empty)    a tiny web page with a player.
 ///
 /// New listeners start at the live edge. Listeners that fall too far behind
 /// are disconnected rather than buffered, so memory use stays flat.
 class Room {
+  /// A room with [live] false only serves the page and status, which tell
+  /// visitors that nobody is broadcasting.
+  Room({this.live = true});
+
+  final bool live;
   late final _opus = _OggChannel(_changed);
   late final _mp3 = _Channel(_changed);
   var _pager = OggPageSplitter();
@@ -81,6 +87,7 @@ class Room {
           ..headers.contentType = ContentType.json
           ..write(
             jsonEncode({
+              'live': live,
               'count': listeners.length,
               'listeners': [for (final l in listeners) l.toJson()],
             }),
@@ -218,11 +225,13 @@ const _page = r'''<!doctype html>
 <title>Audio Share</title>
 <style>
 body{font:16px system-ui;background:#111;color:#eee;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}
+#air{font-weight:600;color:#888}#air.on{color:#2a9d8f}
 button{font:600 20px system-ui;width:min(80vw,320px);padding:18px;border:0;border-radius:999px;background:#2a9d8f;color:#fff}
 p{color:#aaa}a{color:#8cf}
 </style></head>
 <body><main>
 <h1>Audio Share</h1>
+<p id="air">Checking…</p>
 <button id="play">Listen</button>
 <p id="status">Tap Listen to start. You can lock your phone while listening.</p>
 <p><small>Stream links: <a href="live.mp3">MP3 320k</a> · <a href="live">Opus 192k</a></small></p>
@@ -232,7 +241,8 @@ p{color:#aaa}a{color:#8cf}
 const audio = document.getElementById('audio');
 const button = document.getElementById('play');
 const status = document.getElementById('status');
-let listening = false, retry = 0, lastTime = -1;
+const air = document.getElementById('air');
+let listening = false, retry = 0, lastTime = -1, onAir = false;
 
 function show(text) { status.textContent = text; }
 
@@ -262,10 +272,23 @@ function stop() {
 
 function reconnect() {
   if (!listening) return;
-  show('Reconnecting…');
+  show(onAir ? 'Reconnecting…' : 'Waiting for the broadcast to start…');
   clearTimeout(retry);
   retry = setTimeout(start, 2000);
 }
+
+// Show whether someone is broadcasting. An unreachable host counts as off air.
+async function checkAir() {
+  let s = {live: false, count: 0};
+  try { s = await (await fetch('status', {cache: 'no-store'})).json(); } catch {}
+  onAir = s.live;
+  air.className = onAir ? 'on' : '';
+  air.textContent = onAir
+    ? '● Live · ' + s.count + ' listening'
+    : 'Nobody is broadcasting right now.';
+}
+checkAir();
+setInterval(checkAir, 3000);
 
 button.onclick = () => listening ? stop() : start();
 audio.addEventListener('playing', () => show('Live. You can lock your phone.'));

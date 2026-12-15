@@ -26,7 +26,7 @@ class Relay {
   _Broadcast? _live;
 
   /// Answers the page and status while nobody is broadcasting.
-  final _offAir = Room();
+  final _offAir = Room(live: false);
 
   int get port => _server.port;
 

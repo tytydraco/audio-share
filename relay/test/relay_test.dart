@@ -1,6 +1,7 @@
 // End to end: a host publishes through the relay with outgoing connections
 // only, and late listeners decode both streams. Needs ffmpeg on PATH.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -40,6 +41,12 @@ Future<HttpClientResponse> get(String url) async {
   final request = await client.getUrl(Uri.parse(url));
   request.followRedirects = false;
   return request.close();
+}
+
+/// Whether the relay's status says someone is broadcasting.
+Future<bool> isLive(String base) async {
+  final body = await (await get('$base/status')).transform(utf8.decoder).join();
+  return (jsonDecode(body) as Map)['live'] as bool;
 }
 
 void main() {
@@ -103,6 +110,7 @@ void main() {
   test('one broadcast at a time; the page stays up', () async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     expect((await get('$base/')).statusCode, 200);
+    expect(await isLive(base), isTrue);
 
     final intruder = await HttpClient().postUrl(
       Uri.parse('$base/publish/opus'),
@@ -119,7 +127,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect((await get('$base/live')).statusCode, 404);
       expect((await get('$base/')).statusCode, 200);
-      expect((await get('$base/status')).statusCode, 200);
+      expect(await isLive(base), isFalse);
     },
   );
 }
