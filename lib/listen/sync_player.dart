@@ -83,7 +83,8 @@ class SyncPlayer extends ChangeNotifier {
   ///
   /// * `192.168.1.20` or `192.168.1.20:8000` → a host on the same network
   ///   (plain HTTP, port 8000 by default).
-  /// * `live.example.com/room` → a room on a relay (HTTPS).
+  /// * `live.example.com` → a relay (HTTPS); `relay.example.com:8080` → a
+  ///   relay without a proxy (plain HTTP).
   /// * A full `http://` or `https://` URL is used as given.
   static String streamUrl(String address) {
     final text = address.trim();

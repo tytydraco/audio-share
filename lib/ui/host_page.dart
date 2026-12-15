@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,22 +18,12 @@ class _HostPageState extends State<HostPage> {
   final _broadcaster = Broadcaster();
   final _port = TextEditingController(text: '8000');
   final _relay = TextEditingController(text: defaultRelay);
-  final _room = TextEditingController(text: _randomRoom());
   bool _useRelay = true;
-
-  static String _randomRoom() {
-    const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
-    final random = Random();
-    return List.generate(
-      6,
-      (_) => letters[random.nextInt(letters.length)],
-    ).join();
-  }
 
   @override
   void dispose() {
     _broadcaster.dispose();
-    for (final c in [_port, _relay, _room]) {
+    for (final c in [_port, _relay]) {
       c.dispose();
     }
     super.dispose();
@@ -45,7 +33,7 @@ class _HostPageState extends State<HostPage> {
     if (_broadcaster.status != BroadcastStatus.idle) {
       _broadcaster.stop();
     } else if (_useRelay) {
-      _broadcaster.start(RelayTarget(_relay.text, _room.text));
+      _broadcaster.start(RelayTarget(_relay.text));
     } else {
       _broadcaster.start(DirectTarget(int.tryParse(_port.text) ?? 8000));
     }
@@ -83,18 +71,9 @@ class _HostPageState extends State<HostPage> {
                   : null,
             ),
             const SizedBox(height: 16),
-            if (_useRelay) ...[
-              _field(_relay, 'Relay server', enabled: idle),
-              const SizedBox(height: 12),
-              _field(
-                _room,
-                'Room',
-                enabled: idle,
-                format: FilteringTextInputFormatter.allow(
-                  RegExp('[a-zA-Z0-9_-]'),
-                ),
-              ),
-            ] else
+            if (_useRelay)
+              _field(_relay, 'Relay server', enabled: idle)
+            else
               _field(
                 _port,
                 'Port',

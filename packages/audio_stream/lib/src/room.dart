@@ -193,8 +193,7 @@ class _Client {
   }
 }
 
-// The listener page. Relative links, so it works at `/` and under a relay's
-// `/<room>/`. A plain <audio> element keeps playing with the screen off on
+// The listener page. A plain <audio> element keeps playing with the screen off on
 // iOS and Android; Media Session adds lock-screen controls, and the script
 // reconnects at the live edge after any drop.
 const _page = r'''<!doctype html>
@@ -209,7 +208,6 @@ p{color:#aaa}a{color:#8cf}
 </style></head>
 <body><main>
 <h1>Audio Share</h1>
-<p id="room"></p>
 <button id="play">Listen</button>
 <p id="status">Tap Listen to start. You can lock your phone while listening.</p>
 <p><small>Stream links: <a href="live.mp3">MP3 320k</a> · <a href="live">Opus 192k</a></small></p>
@@ -219,8 +217,6 @@ p{color:#aaa}a{color:#8cf}
 const audio = document.getElementById('audio');
 const button = document.getElementById('play');
 const status = document.getElementById('status');
-const room = decodeURIComponent(location.pathname.replace(/\/+$/, '').split('/').pop() || '');
-document.getElementById('room').textContent = room ? 'Room: ' + room : '';
 let listening = false, retry = 0, lastTime = -1;
 
 function show(text) { status.textContent = text; }
@@ -282,8 +278,8 @@ setInterval(() => {
 
 if ('mediaSession' in navigator) {
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: room ? 'Audio Share: ' + room : 'Audio Share',
-    artist: 'Live',
+    title: 'Audio Share',
+    artist: 'Live from ' + location.host,
   });
   navigator.mediaSession.setActionHandler('play', start);
   navigator.mediaSession.setActionHandler('pause', stop);

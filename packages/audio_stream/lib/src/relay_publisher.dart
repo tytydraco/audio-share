@@ -8,17 +8,17 @@ import 'ogg_pages.dart';
 /// Pushes a broadcast to a relay server over outgoing connections only, so
 /// the host never needs an open port.
 ///
-/// Each stream is one long HTTP upload to `<room>/publish/opus` or
-/// `<room>/publish/mp3`. A dropped upload is retried every 2 seconds; the Ogg
+/// Each stream is one long HTTP upload to `publish/opus` or `publish/mp3`
+/// on the relay. A dropped upload is retried every 2 seconds; the Ogg
 /// header pages are resent first so listeners can keep decoding.
 class RelayPublisher {
   RelayPublisher({
-    required this.room,
+    required this.relay,
     required Stream<Uint8List> opus,
     required Stream<Uint8List> mp3,
   }) {
-    _opus = _Upload(room.resolve('publish/opus'), _client, _failed);
-    _mp3 = _Upload(room.resolve('publish/mp3'), _client, _failed);
+    _opus = _Upload(relay.resolve('publish/opus'), _client, _failed);
+    _mp3 = _Upload(relay.resolve('publish/mp3'), _client, _failed);
     final pager = OggPageSplitter();
     _subscriptions = [
       opus.listen((bytes) {
@@ -36,9 +36,8 @@ class RelayPublisher {
     _status = Timer.periodic(const Duration(seconds: 3), (_) => _poll());
   }
 
-  /// The room's base URL, ending in `/`, such as
-  /// `https://live.example.com/myroom/`.
-  final Uri room;
+  /// The relay's base URL, ending in `/`, such as `https://live.example.com/`.
+  final Uri relay;
 
   final _client = HttpClient()..idleTimeout = const Duration(seconds: 30);
   late final _Upload _opus;
@@ -49,7 +48,7 @@ class RelayPublisher {
   final _listeners = StreamController<int>.broadcast();
   final _errors = StreamController<String>.broadcast();
 
-  /// The room's listener count, refreshed every few seconds.
+  /// The relay's listener count, refreshed every few seconds.
   Stream<int> get listenerCounts => _listeners.stream;
 
   /// A message each time the relay rejects an upload or can't be reached.
@@ -62,7 +61,7 @@ class RelayPublisher {
   Future<void> _poll() async {
     try {
       final response = await (await _client.getUrl(
-        room.resolve('status'),
+        relay.resolve('status'),
       )).close().timeout(const Duration(seconds: 3));
       if (response.statusCode != 200) return await response.drain<void>();
       final json = await response.transform(utf8.decoder).join();

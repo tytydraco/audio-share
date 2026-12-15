@@ -8,10 +8,12 @@ host app ──upload──►  relay (live.tytydraco.xyz)  ◄──listen─�
           outgoing                                  outgoing
 ```
 
-- Hosts publish to a room: `POST /<room>/publish/opus` and `/publish/mp3`.
-  The first host in a room keeps it until they stop; anyone else is refused.
-- Listeners use `https://live.tytydraco.xyz/<room>/` in a browser, or type
-  `live.tytydraco.xyz/<room>` into the app.
+- One broadcast at a time. The host publishes with `POST /publish/opus` and
+  `/publish/mp3`, and keeps the relay until they stop; any other host is
+  refused meanwhile.
+- Listeners open `https://live.tytydraco.xyz/` in a browser, or type
+  `live.tytydraco.xyz` into the app. The page stays up between broadcasts and
+  starts playing when a host goes live.
 - Bandwidth: each listener uses about 86 MB per hour (Opus 192 kbps); browser
   listeners on MP3 about 144 MB per hour. Each host uploads about 230 MB per hour.
 
@@ -40,7 +42,7 @@ host app ──upload──►  relay (live.tytydraco.xyz)  ◄──listen─�
    Caddy fetches an HTTPS certificate for `live.tytydraco.xyz` on first start.
    Use another domain with `RELAY_DOMAIN=relay.example.com docker compose up -d`.
 
-4. Check it: `curl https://live.tytydraco.xyz/` answers `Audio Share relay`.
+4. Check it: `curl https://live.tytydraco.xyz/status` answers `{"listeners":0}`.
 
 ## Without Docker
 

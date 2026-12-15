@@ -22,15 +22,15 @@ class DirectTarget extends BroadcastTarget {
   final int port;
 }
 
-/// Push to a relay server; nobody needs an open port.
+/// Push to a relay server; nobody needs an open port. A relay carries one
+/// broadcast at a time.
 class RelayTarget extends BroadcastTarget {
-  RelayTarget(this.server, this.room);
+  RelayTarget(this.server);
 
   /// Such as `live.tytydraco.xyz` or `http://192.168.1.5:8080`.
   final String server;
-  final String room;
 
-  /// The room's base URL. Without a scheme, a bare domain means HTTPS (a
+  /// The relay's base URL. Without a scheme, a bare domain means HTTPS (a
   /// relay behind a proxy such as Caddy) and `host:port` means plain HTTP
   /// (the relay itself), matching how the Listen screen reads addresses.
   Uri get url {
@@ -39,16 +39,16 @@ class RelayTarget extends BroadcastTarget {
     if (!text.contains('://') && !uri.hasPort) {
       uri = uri.replace(scheme: 'https');
     }
-    return uri.replace(path: '/${room.trim().toLowerCase()}/');
+    return uri.replace(path: '/');
   }
 
-  /// What listeners type in, such as `live.tytydraco.xyz/myroom` or
-  /// `relay.example.com:8080/myroom`.
+  /// What listeners type in, such as `live.tytydraco.xyz` or
+  /// `relay.example.com:8080`.
   String get address {
     final u = url;
-    final path = '${u.host}${u.hasPort ? ':${u.port}' : ''}${u.path}';
+    final host = '${u.host}${u.hasPort ? ':${u.port}' : ''}';
     final short = (u.scheme == 'https') == !u.hasPort;
-    return short ? path.replaceAll(RegExp(r'/$'), '') : '${u.scheme}://$path';
+    return short ? host : '${u.scheme}://$host';
   }
 }
 
@@ -96,7 +96,7 @@ class Broadcaster extends ChangeNotifier {
           addresses = await _localAddresses(port);
         case RelayTarget():
           final relay = RelayPublisher(
-            room: target.url,
+            relay: target.url,
             opus: encoder.opus,
             mp3: encoder.mp3,
           );

@@ -2,12 +2,15 @@ import 'dart:io';
 
 import 'package:audio_stream/audio_stream.dart';
 
-/// Relays broadcasts between hosts and listeners, who both connect out to it.
+/// Relays one broadcast at a time between a host and its listeners, who all
+/// connect out to it, so nobody needs an open port.
 ///
-/// * `POST /<room>/publish/opus` and `/publish/mp3`: a host's live uploads.
-///   The room exists while at least one upload is running; a second upload
-///   of the same stream is refused, so nobody can take over a room.
-/// * `GET /<room>/...`: everything a [Room] serves to listeners.
+/// * `POST /publish/opus` and `/publish/mp3`: the host's live uploads. The
+///   broadcast exists while at least one upload is running; while it does,
+///   any other host is refused.
+/// * Everything else, such as `/`, `/live` and `/live.mp3`: what a [Room]
+///   serves to listeners. The page at `/` stays up between broadcasts and
+///   starts playing again when a host comes back.
 class Relay {
   Relay._(this._server) {
     _server.listen(_handle);
@@ -20,51 +23,41 @@ class Relay {
       Relay._(await HttpServer.bind(address ?? InternetAddress.anyIPv4, port));
 
   final HttpServer _server;
-  final _rooms = <String, _LiveRoom>{};
+  _Broadcast? _live;
+
+  /// Answers the page and status while nobody is broadcasting.
+  final _offAir = Room();
 
   int get port => _server.port;
 
-  static final _roomName = RegExp(r'^[a-z0-9][a-z0-9_-]{0,31}$');
-
   Future<void> _handle(HttpRequest request) async {
-    final parts = request.uri.pathSegments.where((s) => s.isNotEmpty).toList();
-    final name = parts.firstOrNull?.toLowerCase();
-    if (name == null || !_roomName.hasMatch(name)) {
-      return _reply(request, HttpStatus.notFound, 'Audio Share relay');
+    final path = request.uri.path.substring(1);
+    if (path.startsWith('publish/') && request.method == 'POST') {
+      return _publish(request, path.substring('publish/'.length));
     }
-    if (parts.length == 3 &&
-        parts[1] == 'publish' &&
-        request.method == 'POST') {
-      return _publish(request, name, parts[2]);
-    }
-    if (parts.length == 1 && !request.uri.path.endsWith('/')) {
-      // The player page uses relative links, so it must live at /<room>/.
-      request.response.redirect(request.uri.replace(path: '/$name/'));
-      return;
-    }
-    final room = _rooms[name]?.room;
-    if (room == null) {
+    final live = _live?.room;
+    if (live == null && (path == 'live' || path.startsWith('live.'))) {
       return _reply(
         request,
         HttpStatus.notFound,
-        'Nobody is broadcasting in "$name" right now.',
+        'Nobody is broadcasting right now.',
       );
     }
-    if (!await room.serve(request, parts.length > 1 ? parts[1] : '')) {
+    if (!await (live ?? _offAir).serve(request, path)) {
       return _reply(request, HttpStatus.notFound, 'Not found');
     }
   }
 
-  Future<void> _publish(HttpRequest request, String name, String kind) async {
+  Future<void> _publish(HttpRequest request, String kind) async {
     if (kind != 'opus' && kind != 'mp3') {
       return _reply(request, HttpStatus.notFound, 'Unknown stream "$kind"');
     }
-    final live = _rooms.putIfAbsent(name, _LiveRoom.new);
+    final live = _live ??= _Broadcast();
     if (!live.uploads.add(kind)) {
       return _reply(
         request,
         HttpStatus.conflict,
-        'Room "$name" already has a host.',
+        'Someone else is already broadcasting on this relay.',
       );
     }
     if (kind == 'opus') live.room.restartOpus();
@@ -78,8 +71,8 @@ class Relay {
       // The host disconnected.
     } finally {
       live.uploads.remove(kind);
-      if (live.uploads.isEmpty && _rooms[name] == live) {
-        _rooms.remove(name);
+      if (live.uploads.isEmpty && _live == live) {
+        _live = null;
         await live.room.close();
       }
     }
@@ -99,13 +92,12 @@ class Relay {
 
   Future<void> close() async {
     await _server.close(force: true);
-    for (final live in _rooms.values) {
-      await live.room.close();
-    }
+    await _live?.room.close();
+    await _offAir.close();
   }
 }
 
-class _LiveRoom {
+class _Broadcast {
   final room = Room();
   final uploads = <String>{};
 }

@@ -65,7 +65,7 @@ void main() {
       await liveEncoder(['-c:a', 'libmp3lame', '-b:a', '320k', '-f', 'mp3']),
     ];
     publisher = RelayPublisher(
-      room: Uri.parse('$base/party/'),
+      relay: Uri.parse('$base/'),
       opus: encoders[0].stdout.map(Uint8List.fromList),
       mp3: encoders[1].stdout.map(Uint8List.fromList),
     );
@@ -84,8 +84,8 @@ void main() {
     final counts = <int>[];
     final sub = publisher.listenerCounts.listen(counts.add);
     final results = await Future.wait([
-      decode('$base/party/live'),
-      decode('$base/party/live.mp3'),
+      decode('$base/live'),
+      decode('$base/live.mp3'),
       Future.delayed(const Duration(milliseconds: 3500), () => null),
     ]);
     for (final r in results.whereType<ProcessResult>()) {
@@ -97,26 +97,26 @@ void main() {
     await sub.cancel();
   }, timeout: const Timeout(Duration(seconds: 30)));
 
-  test('rooms: page redirect, unknown room, and no takeover', () async {
+  test('one broadcast at a time; the page stays up', () async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
-    final redirect = await get('$base/party');
-    expect(redirect.statusCode, HttpStatus.movedTemporarily);
-    expect(redirect.headers.value('location'), endsWith('/party/'));
-    expect((await get('$base/party/')).statusCode, 200);
-    expect((await get('$base/nobody/live')).statusCode, 404);
+    expect((await get('$base/')).statusCode, 200);
 
     final intruder = await HttpClient().postUrl(
-      Uri.parse('$base/party/publish/opus'),
+      Uri.parse('$base/publish/opus'),
     );
     intruder.add([1, 2, 3]);
     expect((await intruder.close()).statusCode, HttpStatus.conflict);
   });
 
-  test('room closes when the host stops', () async {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    expect((await get('$base/party/status')).statusCode, 200);
-    await publisher.stop();
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect((await get('$base/party/status')).statusCode, 404);
-  });
+  test(
+    'listeners get 404 after the host stops, the page still loads',
+    () async {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await publisher.stop();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect((await get('$base/live')).statusCode, 404);
+      expect((await get('$base/')).statusCode, 200);
+      expect((await get('$base/status')).statusCode, 200);
+    },
+  );
 }
