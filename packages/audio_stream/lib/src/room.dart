@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'listener.dart';
 import 'ogg_pages.dart';
 
 /// One broadcast: an Ogg Opus and an MP3 stream, fanned out to listeners.
@@ -10,7 +11,7 @@ import 'ogg_pages.dart';
 /// Paths, relative to wherever the room is mounted:
 /// * `live`     Ogg Opus, used by the app and modern browsers.
 /// * `live.mp3` MP3, for Safari, VLC and anything else.
-/// * `status`   `{"listeners": n}`.
+/// * `status`   `{"count": n, "listeners": [...]}`, see [ListenerInfo].
 /// * (empty)    a tiny web page with a player.
 ///
 /// New listeners start at the live edge. Listeners that fall too far behind
@@ -19,13 +20,15 @@ class Room {
   late final _opus = _OggChannel(_changed);
   late final _mp3 = _Channel(_changed);
   var _pager = OggPageSplitter();
-  final _listeners = StreamController<int>.broadcast();
+  final _changes = StreamController<List<ListenerInfo>>.broadcast();
 
-  /// Number of connected listeners across both streams.
-  int get listenerCount => _opus.count + _mp3.count;
+  /// Everyone connected to either stream, earliest first.
+  List<ListenerInfo> get listeners =>
+      [..._opus.listeners, ..._mp3.listeners]
+        ..sort((a, b) => a.since.compareTo(b.since));
 
-  /// Emits [listenerCount] whenever it changes.
-  Stream<int> get listenerCounts => _listeners.stream;
+  /// Emits [listeners] whenever someone joins or leaves.
+  Stream<List<ListenerInfo>> get listenerChanges => _changes.stream;
 
   void addOpus(Uint8List bytes) {
     for (final page in _pager.add(bytes)) {
@@ -52,6 +55,12 @@ class Room {
       _ => null,
     };
     if (channel != null) {
+      final listener = ListenerInfo(
+        address: request.connectionInfo?.remoteAddress.address ?? '',
+        device: ListenerInfo.describe(request.headers.value('user-agent')),
+        format: channel == _opus ? 'Opus' : 'MP3',
+        since: DateTime.now(),
+      );
       // A raw body that runs until the connection closes, like a radio stream.
       response
         ..persistentConnection = false
@@ -60,7 +69,7 @@ class Room {
             ? ContentType('audio', 'ogg')
             : ContentType('audio', 'mpeg');
       try {
-        channel.add(await response.detachSocket());
+        channel.add(await response.detachSocket(), listener);
       } on Object {
         // The listener left before the stream started.
       }
@@ -70,7 +79,12 @@ class Room {
       case 'status':
         response
           ..headers.contentType = ContentType.json
-          ..write(jsonEncode({'listeners': listenerCount}));
+          ..write(
+            jsonEncode({
+              'count': listeners.length,
+              'listeners': [for (final l in listeners) l.toJson()],
+            }),
+          );
       case '':
         response
           ..headers.contentType = ContentType.html
@@ -86,11 +100,11 @@ class Room {
   Future<void> close() async {
     _opus.closeAll();
     _mp3.closeAll();
-    await _listeners.close();
+    await _changes.close();
   }
 
   void _changed() {
-    if (!_listeners.isClosed) _listeners.add(listenerCount);
+    if (!_changes.isClosed) _changes.add(listeners);
   }
 }
 
@@ -101,13 +115,13 @@ class _Channel {
   final void Function() _onChange;
   final _clients = <_Client>{};
 
-  int get count => _clients.length;
+  Iterable<ListenerInfo> get listeners => _clients.map((c) => c.listener);
 
   /// Bytes every new listener needs before joining mid-stream.
   Uint8List get header => Uint8List(0);
 
-  void add(Socket socket) {
-    final client = _Client(socket, _remove);
+  void add(Socket socket, ListenerInfo listener) {
+    final client = _Client(socket, listener, _remove);
     if (header.isNotEmpty) client.send(header);
     _clients.add(client);
     _onChange();
@@ -154,7 +168,7 @@ class _OggChannel extends _Channel {
 }
 
 class _Client {
-  _Client(this._socket, this._onClose) {
+  _Client(this._socket, this.listener, this._onClose) {
     _socket.setOption(SocketOption.tcpNoDelay, true);
     // Listening to the input side is how a disconnect is noticed.
     _socket.listen(null, onDone: close, onError: (_) => close());
@@ -164,6 +178,7 @@ class _Client {
   static const _maxBacklog = 256 * 1024;
 
   final Socket _socket;
+  final ListenerInfo listener;
   final void Function(_Client) _onClose;
   final _backlog = BytesBuilder(copy: false);
   bool _flushing = false;

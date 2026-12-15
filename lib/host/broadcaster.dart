@@ -45,7 +45,9 @@ class Broadcaster extends ChangeNotifier {
 
   BroadcastStatus status = BroadcastStatus.idle;
   String? error;
-  int listeners = 0;
+
+  /// Who is listening, earliest first.
+  List<ListenerInfo> listeners = const [];
 
   /// Addresses listeners can use, such as `192.168.1.20:8000`.
   List<String> addresses = const [];
@@ -86,7 +88,7 @@ class Broadcaster extends ChangeNotifier {
         channels: capture.channels,
         run: run,
       );
-      final Stream<int> counts;
+      final Stream<List<ListenerInfo>> changes;
       switch (target) {
         case DirectTarget(:final port):
           final server = await StreamServer.start(
@@ -95,7 +97,7 @@ class Broadcaster extends ChangeNotifier {
             mp3: encoder.mp3,
           );
           _stopOutput = server.stop;
-          counts = server.listenerCounts;
+          changes = server.listenerChanges;
           addresses = await _localAddresses(port);
         case RelayTarget():
           final relay = RelayPublisher(
@@ -104,7 +106,7 @@ class Broadcaster extends ChangeNotifier {
             mp3: encoder.mp3,
           );
           _stopOutput = relay.stop;
-          counts = relay.listenerCounts;
+          changes = relay.listenerChanges;
           addresses = [target.address];
           _subscriptions.add(
             relay.errors.listen((e) {
@@ -122,9 +124,9 @@ class Broadcaster extends ChangeNotifier {
           }),
         )
         ..add(
-          counts.listen((n) {
-            listeners = n;
-            if (n > 0) error = null; // the relay is clearly reachable
+          changes.listen((list) {
+            listeners = list;
+            error = null; // the host or relay is clearly reachable
             notifyListeners();
           }),
         );
@@ -153,7 +155,7 @@ class Broadcaster extends ChangeNotifier {
     await capture?.stop();
     await stopOutput?.call();
     await encoder?.stop();
-    listeners = 0;
+    listeners = const [];
     level.value = 0;
     _set(BroadcastStatus.idle, error: error);
   }

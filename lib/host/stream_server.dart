@@ -33,8 +33,8 @@ class StreamServer {
 
   int get port => _http.port;
 
-  /// Emits the number of connected listeners whenever it changes.
-  Stream<int> get listenerCounts => _room.listenerCounts;
+  /// Emits who is listening whenever someone joins or leaves.
+  Stream<List<ListenerInfo>> get listenerChanges => _room.listenerChanges;
 
   Future<void> stop() async {
     for (final s in _subscriptions) {

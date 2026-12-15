@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:audio_stream/audio_stream.dart';
+
 import '../host/broadcaster.dart';
 import '../listen/sync_player.dart';
 
@@ -144,9 +146,10 @@ class _HostPageState extends State<HostPage> {
             const SizedBox(height: 8),
             if (live) ...[
               Text(
-                '${b.listeners} listening',
+                '${b.listeners.length} listening',
                 style: theme.textTheme.titleMedium,
               ),
+              for (final l in b.listeners) _ListenerTile(l),
               const SizedBox(height: 8),
               Text('Listeners connect to:', style: theme.textTheme.bodySmall),
               for (final address in b.addresses)
@@ -190,4 +193,34 @@ class _HostPageState extends State<HostPage> {
     ),
     inputFormatters: [?format],
   );
+}
+
+/// One listener: device, IP address, format, and when they joined.
+class _ListenerTile extends StatelessWidget {
+  const _ListenerTile(this.listener);
+
+  final ListenerInfo listener;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = listener;
+    final time = TimeOfDay.fromDateTime(l.since.toLocal()).format(context);
+    final minutes = DateTime.now().difference(l.since).inMinutes;
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(_icon(l.device)),
+      title: Text(l.device),
+      subtitle: SelectableText(
+        '${l.address} · ${l.format} · since $time ($minutes min)',
+      ),
+    );
+  }
+
+  static IconData _icon(String device) => switch (device) {
+    _ when device.contains('iPhone') || device.contains('Android') =>
+      Icons.smartphone,
+    _ when device.contains('iPad') => Icons.tablet,
+    _ => Icons.computer,
+  };
 }

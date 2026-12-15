@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'listener.dart';
 import 'ogg_pages.dart';
 
 /// Pushes a broadcast to a relay server over outgoing connections only, so
@@ -45,11 +46,11 @@ class RelayPublisher {
   late final List<StreamSubscription<Uint8List>> _subscriptions;
   late final Timer _status;
   bool _inHeader = true;
-  final _listeners = StreamController<int>.broadcast();
+  final _listeners = StreamController<List<ListenerInfo>>.broadcast();
   final _errors = StreamController<String>.broadcast();
 
-  /// The relay's listener count, refreshed every few seconds.
-  Stream<int> get listenerCounts => _listeners.stream;
+  /// Who is listening on the relay, refreshed every few seconds.
+  Stream<List<ListenerInfo>> get listenerChanges => _listeners.stream;
 
   /// A message each time the relay rejects an upload or can't be reached.
   Stream<String> get errors => _errors.stream;
@@ -65,8 +66,13 @@ class RelayPublisher {
       )).close().timeout(const Duration(seconds: 3));
       if (response.statusCode != 200) return await response.drain<void>();
       final json = await response.transform(utf8.decoder).join();
-      final count = (jsonDecode(json) as Map)['listeners'];
-      if (count is int && !_listeners.isClosed) _listeners.add(count);
+      final list = (jsonDecode(json) as Map)['listeners'];
+      if (list is List && !_listeners.isClosed) {
+        _listeners.add([
+          for (final l in list)
+            ListenerInfo.fromJson(l as Map<String, Object?>),
+        ]);
+      }
     } on Object {
       // Uploads report connection problems; the count just waits.
     }

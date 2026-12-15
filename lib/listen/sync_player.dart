@@ -94,6 +94,17 @@ class SyncPlayer extends ChangeNotifier {
     return uri.replace(path: path).toString();
   }
 
+  /// Tells the host which kind of device is listening.
+  static final _userAgent =
+      'AudioShare (${switch (defaultTargetPlatform) {
+        TargetPlatform.android => 'Android',
+        TargetPlatform.iOS => 'iOS',
+        TargetPlatform.macOS => 'macOS',
+        TargetPlatform.windows => 'Windows',
+        TargetPlatform.linux => 'Linux',
+        _ => 'Other',
+      }})';
+
   Future<void> _open() async {
     final url = _url;
     if (url == null) return;
@@ -103,7 +114,10 @@ class SyncPlayer extends ChangeNotifier {
     _recent.clear();
     await _player.setRate(1);
     // Open paused, then start once the buffer reaches the target.
-    await _player.open(Media(url), play: false);
+    await _player.open(
+      Media(url, httpHeaders: {'User-Agent': _userAgent}),
+      play: false,
+    );
     _waiting
       ..reset()
       ..start();

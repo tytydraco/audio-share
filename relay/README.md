@@ -38,7 +38,7 @@ host app ──upload──►  relay (ssh.tytydraco.xyz:8080)  ◄──listen�
    Or with Docker: `docker compose up -d` in this folder.
 
 3. Check it: `curl http://ssh.tytydraco.xyz:8080/status` answers
-   `{"listeners":0}`.
+   `{"count":0,"listeners":[]}`.
 
 The relay listens on port 8080; change `PORT` in the unit file (or the
 `ports` line in `compose.yaml`) to use another. To update, pull, rebuild,

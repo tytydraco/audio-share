@@ -36,7 +36,10 @@ system audio ─► capture (native) ─► ffmpeg_kit ─► HTTP server ─►
 | Relay upload | `RelayPublisher` in `packages/audio_stream`: two long HTTP uploads that reconnect on their own |
 | Listen | `lib/listen/sync_player.dart`: media_kit with buffer-based speed correction and auto-reconnect |
 
-There is no authentication: anyone who knows the address can listen.
+There is no authentication: anyone who knows the address can listen. The
+host sees each listener's IP address, device and browser (from its
+User-Agent), stream format and when they joined; the same list is at
+`/status` on the relay or host.
 
 ## Building
 

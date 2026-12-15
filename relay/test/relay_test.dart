@@ -81,8 +81,8 @@ void main() {
 
   test('late listeners decode both streams through the relay', () async {
     await Future<void>.delayed(const Duration(milliseconds: 1500));
-    final counts = <int>[];
-    final sub = publisher.listenerCounts.listen(counts.add);
+    final seen = <List<ListenerInfo>>[];
+    final sub = publisher.listenerChanges.listen(seen.add);
     final results = await Future.wait([
       decode('$base/live'),
       decode('$base/live.mp3'),
@@ -93,7 +93,10 @@ void main() {
     }
     expect((results[0] as ProcessResult).stderr, contains('opus'));
     expect((results[1] as ProcessResult).stderr, contains('mp3'));
-    expect(counts, contains(2), reason: 'host sees listener count');
+    final both = seen.firstWhere((l) => l.length == 2);
+    expect(both.map((l) => l.format), unorderedEquals(['Opus', 'MP3']));
+    expect(both.map((l) => l.address), everyElement('127.0.0.1'));
+    expect(both.map((l) => l.device), everyElement('FFmpeg'));
     await sub.cancel();
   }, timeout: const Timeout(Duration(seconds: 30)));
 

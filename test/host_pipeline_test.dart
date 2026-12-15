@@ -67,7 +67,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 1500));
     final base = 'http://127.0.0.1:${server.port}';
     final counts = <int>[];
-    final sub = server.listenerCounts.listen(counts.add);
+    final sub = server.listenerChanges.listen((l) => counts.add(l.length));
     final results = await Future.wait([
       decode('$base/live', 1.5),
       decode('$base/live.mp3', 1.5),
