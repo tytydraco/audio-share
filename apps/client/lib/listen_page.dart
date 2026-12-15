@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'settings.dart';
 import 'sync_player.dart';
 
+/// The relay new listeners start with; any address can be typed in.
+const defaultAddress = 'ssh.tytydraco.xyz:8080';
+
 class ListenPage extends StatefulWidget {
   const ListenPage({super.key, required this.player});
 
@@ -14,7 +17,7 @@ class ListenPage extends StatefulWidget {
 
 class _ListenPageState extends State<ListenPage> {
   late final _player = widget.player;
-  final _address = Settings.text('listen.address', '');
+  final _address = Settings.text('listen.address', defaultAddress);
 
   @override
   void dispose() {
