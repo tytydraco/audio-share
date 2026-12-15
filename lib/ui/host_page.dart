@@ -4,8 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../host/broadcaster.dart';
 import '../listen/sync_player.dart';
 
-/// The relay that relay mode starts with; any relay can be typed in. Leave
-/// the port empty for a relay behind HTTPS on 443.
+/// The relay that relay mode starts with; any relay can be typed in.
 const defaultRelayHost = 'ssh.tytydraco.xyz';
 const defaultRelayPort = '8080';
 
@@ -36,9 +35,9 @@ class _HostPageState extends State<HostPage> {
     if (_broadcaster.status != BroadcastStatus.idle) {
       _broadcaster.stop();
     } else if (_useRelay) {
-      final port = _relayPort.text.trim();
-      final host = _relay.text.trim();
-      _broadcaster.start(RelayTarget(port.isEmpty ? host : '$host:$port'));
+      _broadcaster.start(
+        RelayTarget(_relay.text, int.tryParse(_relayPort.text) ?? 8080),
+      );
     } else {
       _broadcaster.start(DirectTarget(int.tryParse(_port.text) ?? 8000));
     }

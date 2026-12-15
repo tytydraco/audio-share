@@ -36,7 +36,7 @@ class RelayPublisher {
     _status = Timer.periodic(const Duration(seconds: 3), (_) => _poll());
   }
 
-  /// The relay's base URL, ending in `/`, such as `https://live.example.com/`.
+  /// The relay's base URL, ending in `/`, such as `http://relay.example.com:8080/`.
   final Uri relay;
 
   final _client = HttpClient()..idleTimeout = const Duration(seconds: 30);

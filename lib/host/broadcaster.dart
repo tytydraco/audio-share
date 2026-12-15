@@ -25,31 +25,16 @@ class DirectTarget extends BroadcastTarget {
 /// Push to a relay server; nobody needs an open port. A relay carries one
 /// broadcast at a time.
 class RelayTarget extends BroadcastTarget {
-  RelayTarget(this.server);
+  RelayTarget(this.host, this.port);
 
-  /// Such as `live.tytydraco.xyz` or `http://192.168.1.5:8080`.
-  final String server;
+  /// Such as `ssh.tytydraco.xyz`.
+  final String host;
+  final int port;
 
-  /// The relay's base URL. Without a scheme, a bare domain means HTTPS (a
-  /// relay behind a proxy such as Caddy) and `host:port` means plain HTTP
-  /// (the relay itself), matching how the Listen screen reads addresses.
-  Uri get url {
-    final text = server.trim();
-    var uri = Uri.parse(text.contains('://') ? text : 'http://$text');
-    if (!text.contains('://') && !uri.hasPort) {
-      uri = uri.replace(scheme: 'https');
-    }
-    return uri.replace(path: '/');
-  }
+  Uri get url => Uri(scheme: 'http', host: host.trim(), port: port, path: '/');
 
-  /// What listeners type in, such as `live.tytydraco.xyz` or
-  /// `relay.example.com:8080`.
-  String get address {
-    final u = url;
-    final host = '${u.host}${u.hasPort ? ':${u.port}' : ''}';
-    final short = (u.scheme == 'https') == !u.hasPort;
-    return short ? host : '${u.scheme}://$host';
-  }
+  /// What listeners type in, such as `ssh.tytydraco.xyz:8080`.
+  String get address => '${host.trim()}:$port';
 }
 
 /// Wires capture, encoder and server (or relay) together for the Host screen.

@@ -44,7 +44,7 @@ class _ListenPageState extends State<ListenPage> {
               enabled: stopped,
               decoration: const InputDecoration(
                 labelText: 'Address',
-                hintText: 'live.tytydraco.xyz or 192.168.1.20',
+                hintText: 'ssh.tytydraco.xyz:8080 or 192.168.1.20',
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.url,

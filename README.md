@@ -9,15 +9,15 @@ computers listen.
 - **Listen** (Android, iOS, Linux, Windows, macOS, web): enter the address the
   host shows and press Listen. Every app listener holds the same 1.5 s buffer, so devices
   stay within a fraction of a second of each other.
-- **No app?** Open the relay in any browser (`https://live.tytydraco.xyz/`),
+- **No app?** Open the relay in any browser (`http://ssh.tytydraco.xyz:8080/`),
   or play its `live.mp3` in VLC.
 
 ## Relay or direct
 
 - **Relay (default):** the host pushes its stream to a relay server, such as
-  `live.tytydraco.xyz`. Each relay carries one broadcast at a time. Hosts and listeners only make
-  outgoing connections, so nobody forwards a port. Listeners type
-  the relay's address. Run your own relay with [relay/](relay/).
+  `ssh.tytydraco.xyz:8080`, which carries one broadcast at a time. Hosts and
+  listeners only make outgoing connections, so nobody forwards a port;
+  listeners type the relay's address. Run your own relay with [relay/](relay/).
 - **Direct:** the host serves listeners itself on a port (default 8000).
   Good on the same Wi-Fi; over the internet the host must forward that port.
 
@@ -33,7 +33,7 @@ system audio ─► capture (native) ─► ffmpeg_kit ─► HTTP server ─►
 | Capture | `packages/system_audio_capture`: miniaudio (PulseAudio/PipeWire monitor on Linux, WASAPI loopback on Windows), Core Audio process tap on macOS |
 | Encode | `lib/host/encoder.dart`: one ffmpeg run, PCM in and both streams out over loopback TCP |
 | Serve | `packages/audio_stream`: a `Room` that fans a broadcast out to listeners, who join at the live edge; listeners more than about 6 s behind are dropped. Used directly by the host (`lib/host/stream_server.dart`) and by the relay (`relay/`) |
-| Relay upload | `RelayPublisher` in `packages/audio_stream`: two long HTTPS uploads that reconnect on their own |
+| Relay upload | `RelayPublisher` in `packages/audio_stream`: two long HTTP uploads that reconnect on their own |
 | Listen | `lib/listen/sync_player.dart`: media_kit with buffer-based speed correction and auto-reconnect |
 
 There is no authentication: anyone who knows the address can listen.
@@ -62,8 +62,7 @@ Platform notes:
   the built app from Finder (or `open build/macos/Build/Products/Debug/audio_share.app`)
   and click Allow, or add the IDE/terminal under System Settings > Privacy &
   Security > Screen & System Audio Recording > System Audio Recording Only.
-- **Web:** through a relay everything is HTTPS, so the web app works from
-  anywhere. In direct mode the web app must be loaded over `http://`, since
+- **Web:** streams are plain HTTP, so load the web app over `http://` too;
   browsers block an `http://` stream on an `https://` page. Safari can't play
   Ogg Opus; send Safari users the relay's page, which plays MP3.
 
