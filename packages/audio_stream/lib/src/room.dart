@@ -193,13 +193,87 @@ class _Client {
   }
 }
 
-// Relative links, so the page works at `/` and under a relay's `/<room>/`.
-const _page = '''<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+// The listener page. Relative links, so it works at `/` and under a relay's
+// `/<room>/`. A plain <audio> element keeps playing with the screen off on
+// iOS and Android; Media Session adds lock-screen controls, and the script
+// reconnects at the live edge after any drop.
+const _page = r'''<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111">
 <title>Audio Share</title>
-<style>body{font:16px system-ui;background:#111;color:#eee;display:grid;place-items:center;height:100vh;margin:0}
-audio{width:min(90vw,420px)}a{color:#8cf}</style></head>
-<body><main><h1>Audio Share</h1>
-<audio controls autoplay src="live.mp3"></audio>
-<p>Stream links: <a href="live.mp3">MP3 320k</a> · <a href="live">Opus 192k</a></p>
-</main></body></html>''';
+<style>
+body{font:16px system-ui;background:#111;color:#eee;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}
+button{font:600 20px system-ui;width:min(80vw,320px);padding:18px;border:0;border-radius:999px;background:#2a9d8f;color:#fff}
+p{color:#aaa}a{color:#8cf}
+</style></head>
+<body><main>
+<h1>Audio Share</h1>
+<p id="room"></p>
+<button id="play">Listen</button>
+<p id="status">Tap Listen to start. You can lock your phone while listening.</p>
+<p><small>Stream links: <a href="live.mp3">MP3 320k</a> · <a href="live">Opus 192k</a></small></p>
+<audio id="audio" preload="none" playsinline></audio>
+</main>
+<script>
+const audio = document.getElementById('audio');
+const button = document.getElementById('play');
+const status = document.getElementById('status');
+const room = decodeURIComponent(location.pathname.replace(/\/+$/, '').split('/').pop() || '');
+document.getElementById('room').textContent = room ? 'Room: ' + room : '';
+let listening = false, retry = 0, lastTime = -1;
+
+function show(text) { status.textContent = text; }
+
+// A fresh request always starts at the live edge.
+function start() {
+  listening = true;
+  button.textContent = 'Stop';
+  clearTimeout(retry);
+  audio.src = 'live.mp3?t=' + Date.now();
+  audio.play().catch((e) => {
+    if (e.name !== 'NotAllowedError') return reconnect(); // host not live yet
+    stop(); // the browser wants a tap first
+    show('Tap Listen to start.');
+  });
+  show('Connecting…');
+}
+
+function stop() {
+  listening = false;
+  button.textContent = 'Listen';
+  clearTimeout(retry);
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+}
+
+function reconnect() {
+  if (!listening) return;
+  show('Reconnecting…');
+  clearTimeout(retry);
+  retry = setTimeout(start, 2000);
+}
+
+button.onclick = () => listening ? stop() : start();
+audio.addEventListener('playing', () => show('Live. You can lock your phone.'));
+audio.addEventListener('error', reconnect);
+audio.addEventListener('ended', reconnect);
+
+// Restart if playback stops moving, such as after a network change.
+setInterval(() => {
+  if (listening && !audio.paused && audio.currentTime === lastTime) reconnect();
+  lastTime = audio.currentTime;
+}, 5000);
+
+if ('mediaSession' in navigator) {
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: room ? 'Audio Share: ' + room : 'Audio Share',
+    artist: 'Live',
+  });
+  navigator.mediaSession.setActionHandler('play', start);
+  navigator.mediaSession.setActionHandler('pause', stop);
+  navigator.mediaSession.setActionHandler('stop', stop);
+}
+</script>
+</body></html>''';
