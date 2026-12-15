@@ -20,30 +20,28 @@ dependencies:
     path: packages/system_audio_capture
 
 dev_dependencies:
-  flutter_launcher_icons: ^0.14.4
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
+  icons_launcher: ^3.1.0
 
 flutter:
   uses-material-design: true
 
-# App icons for every platform: dart run flutter_launcher_icons
-# Sources are in assets/icon (SVG, rendered to PNG by tool/make_icons.py).
-flutter_launcher_icons:
+# App icons for every platform: dart run icons_launcher:create
+icons_launcher:
   image_path: assets/icon/icon.png
-  android: true
-  adaptive_icon_background: "#0F766E"
-  adaptive_icon_foreground: assets/icon/foreground.png
-  ios: true
-  remove_alpha_ios: true
-  web:
-    generate: true
-    background_color: "#0F766E"
-    theme_color: "#0F766E"
-  windows:
-    generate: true
-    icon_size: 256
-  macos:
-    generate: true
-    image_path: assets/icon/macos.png
+  platforms:
+    android:
+      enable: true
+      adaptive_background_color: "#0F766E"
+      adaptive_foreground_image: assets/icon/foreground.png
+    ios:
+      enable: true
+    macos:
+      enable: true
+      image_path: assets/icon/macos.png
+    windows:
+      enable: true
+    web:
+      enable: true
