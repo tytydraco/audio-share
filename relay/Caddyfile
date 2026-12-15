@@ -1,6 +1,6 @@
 # Caddy gets and renews the HTTPS certificate on its own.
 {$RELAY_DOMAIN:live.tytydraco.xyz} {
-	reverse_proxy relay:8080 {
+	reverse_proxy relay:8000 {
 		# Pass audio through the moment it arrives.
 		flush_interval -1
 	}
