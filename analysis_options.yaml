@@ -9,3 +9,6 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    # Analyzed on their own, with their own dependencies.
+    - packages/audio_stream/**
+    - relay/**
