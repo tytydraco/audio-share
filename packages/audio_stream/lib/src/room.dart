@@ -10,7 +10,7 @@ import 'ogg_pages.dart';
 ///
 /// Paths, relative to wherever the room is mounted:
 /// * `live`     Ogg Opus, used by the app and modern browsers.
-/// * `live.mp3` MP3, for Safari, VLC and anything else.
+/// * `live.mp3` MP3, for older Safari, VLC and anything else.
 /// * `status`   `{"live": bool, "count": n, "listeners": [...]}`, see
 ///   [ListenerInfo].
 /// * (empty)    a tiny web page with a player.
@@ -234,7 +234,7 @@ p{color:#aaa}a{color:#8cf}
 <p id="air">Checking…</p>
 <button id="play">Listen</button>
 <p id="status">Tap Listen to start. You can lock your phone while listening.</p>
-<p><small>Stream links: <a href="live.mp3">MP3 320k</a> · <a href="live">Opus 192k</a></small></p>
+<p><small>Stream links: <a href="live">Opus 192k</a> · <a href="live.mp3">MP3 320k</a></small></p>
 <audio id="audio" preload="none" playsinline></audio>
 </main>
 <script>
@@ -242,7 +242,14 @@ const audio = document.getElementById('audio');
 const button = document.getElementById('play');
 const status = document.getElementById('status');
 const air = document.getElementById('air');
-let listening = false, retry = 0, lastTime = -1, onAir = false;
+let listening = false, retry = 0, lastTime = -1, onAir = false, played = false;
+
+// Opus where the browser plays it (smaller and better), MP3 otherwise.
+let stream = audio.canPlayType('audio/ogg; codecs=opus') ? 'live' : 'live.mp3';
+
+// Speed changes resample instead of time-stretching: a brief, slight pitch
+// shift is far less noticeable than the choppiness of stretching music.
+audio.preservesPitch = false;
 
 function show(text) { status.textContent = text; }
 
@@ -252,8 +259,13 @@ function start() {
   recent = [];
   button.textContent = 'Stop';
   clearTimeout(retry);
-  audio.src = 'live.mp3?t=' + Date.now();
-  audio.play().catch((e) => {
+  audio.src = stream + '?t=' + Date.now();
+  // Play right away, as browsers only allow it straight after a tap, then
+  // hold until some audio is in hand so playback doesn't stall at once.
+  audio.play().then(() => {
+    audio.pause();
+    fill();
+  }, (e) => {
     if (e.name !== 'NotAllowedError') return reconnect(); // host not live yet
     stop(); // the browser wants a tap first
     show('Tap Listen to start.');
@@ -291,8 +303,15 @@ checkAir();
 setInterval(checkAir, 3000);
 
 button.onclick = () => listening ? stop() : start();
-audio.addEventListener('playing', () => show('Live. You can lock your phone.'));
-audio.addEventListener('error', reconnect);
+audio.addEventListener('playing', () => {
+  played = true;
+  show('Live. You can lock your phone.');
+});
+audio.addEventListener('error', () => {
+  // Opus that never played while the host is live: fall back to MP3.
+  if (onAir && !played && stream === 'live') stream = 'live.mp3';
+  reconnect();
+});
 audio.addEventListener('ended', reconnect);
 
 // Restart if playback stops moving, such as after a network change.
@@ -301,17 +320,29 @@ setInterval(() => {
   lastTime = audio.currentTime;
 }, 5000);
 
-// Stay near live. Browsers buffer generously and data arrives in bursts, so
-// judge by the smallest lag over the last few seconds: skip ahead when well
-// behind, nudge the speed for small drift, and start over if far behind.
-// Each stall adds a little margin on a shaky connection.
-let target = 0.8, recent = [];
+function ahead() {
+  const b = audio.buffered;
+  return b.length ? b.end(b.length - 1) - audio.currentTime : 0;
+}
+
+function fill() {
+  if (!listening) return;
+  if (ahead() >= target) audio.play().catch(reconnect);
+  else setTimeout(fill, 100);
+}
+
+// Stay near live. Browsers take in a stream about 32 KB at a time (around a
+// second of audio), so the buffer saws up and down; judge by its low point
+// over the last few seconds, which [target] keeps clear of empty. Skip ahead
+// when well behind, nudge the speed for small drift, and start over if far
+// behind. Each stall adds a little margin on a shaky connection.
+let target = 0.5, recent = [];
 audio.addEventListener('waiting', () => {
   if (listening && audio.currentTime > 0) target = Math.min(target + 0.25, 2);
 });
 setInterval(() => {
   if (!listening || audio.paused || !audio.buffered.length) return;
-  recent.push(audio.buffered.end(audio.buffered.length - 1) - audio.currentTime);
+  recent.push(ahead());
   if (recent.length > 4) recent.shift();
   if (recent.length < 4) return;
   const lag = Math.min(...recent);
@@ -319,7 +350,7 @@ setInterval(() => {
   if (lag > target + 1) {
     audio.currentTime += lag - target;
     recent = [];
-  } else if (lag > target + 0.2) audio.playbackRate = 1.05;
+  } else if (lag > target + 0.2) audio.playbackRate = 1.02;
   else if (lag < target) audio.playbackRate = 1;
 }, 1000);
 

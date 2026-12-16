@@ -9,14 +9,20 @@ import '../sync_player.dart';
 class Engine {
   static void init() {}
 
-  /// Every browser plays MP3; Safari can't play Ogg Opus.
-  static const prefersMp3 = true;
+  /// Opus where the browser plays it, as it's smaller and better; MP3
+  /// otherwise, such as on older Safari.
+  static final prefersMp3 = web.HTMLAudioElement()
+      .canPlayType('audio/ogg; codecs=opus')
+      .isEmpty;
 
   Engine({
     required void Function() onFailed,
     required void Function() onStall,
   }) {
+    // Speed changes resample instead of time-stretching, which made music
+    // choppy; a brief, slight pitch shift is far less noticeable.
     _audio
+      ..preservesPitch = false
       ..preload = 'none'
       ..onerror = ((web.Event _) => onFailed()).toJS
       ..onended = ((web.Event _) => onFailed()).toJS
