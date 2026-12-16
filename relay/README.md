@@ -15,7 +15,7 @@ Radio Host ──upload──►  relay (ssh.tytydraco.xyz:8080)  ◄──liste
   `http://ssh.tytydraco.xyz:8080/` in a browser. The page stays up between
   broadcasts and starts playing when a host goes live.
 - Bandwidth: each listener uses about 86 MB per hour (Opus 192 kbps); browser
-  listeners on MP3 about 144 MB per hour. The host uploads about 230 MB per hour.
+  listeners that fall back to MP3 about 144 MB per hour. The host uploads about 230 MB per hour.
 
 ## Setup on a Linux server
 

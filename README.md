@@ -70,7 +70,8 @@ Platform notes:
   Security > Screen & System Audio Recording > System Audio Recording Only.
 - **Web:** build with `flutter build web --no-web-resources-cdn` and serve
   `build/web` over `http://`; browsers block an `http://` stream on an
-  `https://` page. The web client plays MP3, so it works in Safari too.
+  `https://` page. The web client and the relay page play Opus, or MP3 where
+  the browser lacks Opus (older Safari).
 
 App icons come from `assets/icon`; after changing them, run
 `dart run icons_launcher:create` in each app folder.
