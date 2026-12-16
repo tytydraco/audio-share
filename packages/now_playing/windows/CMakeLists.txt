@@ -5,7 +5,7 @@ project(${PROJECT_NAME} LANGUAGES CXX)
 # Reads Windows' media controls (the same info as the volume flyout) through
 # C++/WinRT, which ships with the Windows SDK.
 add_library(now_playing SHARED "now_playing.cpp")
-target_compile_features(now_playing PRIVATE cxx_std_17)
+target_compile_features(now_playing PRIVATE cxx_std_20)
 target_compile_options(now_playing PRIVATE /EHsc)
 target_link_libraries(now_playing PRIVATE windowsapp)
 
