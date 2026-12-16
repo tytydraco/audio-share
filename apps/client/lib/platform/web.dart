@@ -67,13 +67,24 @@ class Engine {
   void dispose() => stop();
 }
 
-/// Lock-screen controls. Playback itself already continues in the
+/// Lock-screen controls and the song. Playback itself already continues in the
 /// background.
 Future<void> enableBackground(SyncPlayer player) async {
   final session = web.window.navigator.mediaSession;
-  session.metadata = web.MediaMetadata(
-    web.MediaMetadataInit(title: 'Radio Client', artist: 'Live'),
-  );
+  Object? shown = 0; // never a song, so the first call always describes
+  void describe() {
+    if (player.song == shown) return;
+    shown = player.song;
+    session.metadata = web.MediaMetadata(
+      web.MediaMetadataInit(
+        title: player.song?.title ?? 'Radio Client',
+        artist: player.song?.artist ?? 'Live',
+      ),
+    );
+  }
+
+  describe();
+  player.addListener(describe);
   session
     ..setActionHandler('play', (() => player.resume()).toJS)
     ..setActionHandler('pause', (() => player.stop()).toJS)

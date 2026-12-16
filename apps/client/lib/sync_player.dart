@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'dart:convert';
+
 import 'package:audio_stream/address.dart';
+import 'package:audio_stream/song.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
 import 'platform.dart';
 
@@ -40,6 +44,9 @@ class SyncPlayer extends ChangeNotifier {
   /// From 0 to 1.
   double get volume => _engine.volume;
 
+  /// What the host is playing, if it says; changes when listeners hear it.
+  Song? song;
+
   /// The last address played, which [resume] plays again.
   String? address;
 
@@ -50,12 +57,21 @@ class SyncPlayer extends ChangeNotifier {
   final _waiting = Stopwatch();
   final _sinceSkip = Stopwatch();
   final _recent = Queue<Duration>();
+  Timer? _songPoll;
+  Timer? _songDelay;
+  Song? _nextSong;
 
   /// Starts listening to [address], such as `192.168.1.20:8000`.
   Future<void> play(String address) async {
     this.address = address;
     _url = streamUrl(address, mp3: Engine.prefersMp3);
     _target = minTarget;
+    _songPoll?.cancel();
+    _songPoll = Timer.periodic(
+      const Duration(seconds: 3),
+      (_) => _checkSong(statusUrl(address)),
+    );
+    _checkSong(statusUrl(address));
     await _open();
   }
 
@@ -68,6 +84,9 @@ class SyncPlayer extends ChangeNotifier {
 
   Future<void> stop() async {
     _url = null;
+    _songPoll?.cancel();
+    _songDelay?.cancel();
+    _nextSong = song = null;
     _timer?.cancel();
     _retry?.cancel();
     await _engine.stop();
@@ -140,6 +159,31 @@ class SyncPlayer extends ChangeNotifier {
     }
   }
 
+  /// Fetches the song from the host's status, and shows a change once
+  /// playback reaches it, about one buffer later.
+  Future<void> _checkSong(String url) async {
+    Song? next;
+    try {
+      final response = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 3));
+      final status = jsonDecode(response.body) as Map;
+      next = status['live'] == true ? Song.fromJson(status['song']) : null;
+    } on Object {
+      return; // keep showing what we had
+    }
+    if (_url == null || next == _nextSong) return;
+    _nextSong = next;
+    _songDelay?.cancel();
+    _songDelay = Timer(
+      status == ListenStatus.playing ? delay : Duration.zero,
+      () {
+        song = next;
+        notifyListeners();
+      },
+    );
+  }
+
   void _reconnectSoon({bool now = false}) {
     if (_url == null || (_retry?.isActive ?? false)) return;
     _timer?.cancel();
@@ -157,6 +201,8 @@ class SyncPlayer extends ChangeNotifier {
   void dispose() {
     _timer?.cancel();
     _retry?.cancel();
+    _songPoll?.cancel();
+    _songDelay?.cancel();
     _engine.dispose();
     super.dispose();
   }

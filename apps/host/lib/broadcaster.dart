@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:audio_stream/audio_stream.dart';
 import 'package:flutter/foundation.dart';
+import 'package:now_playing/now_playing.dart';
 import 'package:system_audio_capture/system_audio_capture.dart';
 
 import 'encoder.dart';
@@ -39,7 +40,12 @@ class RelayTarget extends BroadcastTarget {
 
 /// Wires capture, encoder and server (or relay) together for the Host screen.
 class Broadcaster extends ChangeNotifier {
-  Broadcaster({this.run = ffmpegKitRunner});
+  Broadcaster({this.run = ffmpegKitRunner}) {
+    _nowPlaying = watchNowPlaying().listen((song) {
+      detectedSong = song;
+      _songChanged();
+    });
+  }
 
   final FfmpegRunner run;
 
@@ -73,6 +79,24 @@ class Broadcaster extends ChangeNotifier {
 
   bool _muted = false;
 
+  /// What the computer's media controls say is playing.
+  Song? detectedSong;
+
+  /// A title the host typed in, shown instead of [detectedSong].
+  String get typedSong => _typedSong;
+  set typedSong(String value) {
+    _typedSong = value.trim();
+    _songChanged();
+  }
+
+  String _typedSong = '';
+
+  /// What listeners see.
+  Song? get song => _typedSong.isEmpty ? detectedSong : Song(title: _typedSong);
+
+  void Function(Song?)? _sendSong;
+  late final StreamSubscription<Song?> _nowPlaying;
+
   SystemAudioCapture? _capture;
   Encoder? _encoder;
   Future<void> Function()? _stopOutput;
@@ -97,6 +121,7 @@ class Broadcaster extends ChangeNotifier {
             mp3: encoder.mp3,
           );
           _stopOutput = server.stop;
+          _sendSong = (song) => server.song = song;
           changes = server.listenerChanges;
           addresses = await _localAddresses(port);
         case RelayTarget():
@@ -106,6 +131,7 @@ class Broadcaster extends ChangeNotifier {
             mp3: encoder.mp3,
           );
           _stopOutput = relay.stop;
+          _sendSong = (song) => relay.song = song;
           changes = relay.listenerChanges;
           addresses = [target.address];
           _subscriptions.add(
@@ -133,6 +159,7 @@ class Broadcaster extends ChangeNotifier {
       encoder.done.then((failure) {
         if (_encoder == encoder) stop(error: failure ?? 'Encoder stopped');
       });
+      _sendSong?.call(song);
       _set(BroadcastStatus.live);
     } catch (e) {
       await stop(
@@ -148,6 +175,7 @@ class Broadcaster extends ChangeNotifier {
     _capture = null;
     _encoder = null;
     _stopOutput = null;
+    _sendSong = null;
     for (final s in _subscriptions) {
       await s.cancel();
     }
@@ -158,6 +186,11 @@ class Broadcaster extends ChangeNotifier {
     listeners = const [];
     level.value = 0;
     _set(BroadcastStatus.idle, error: error);
+  }
+
+  void _songChanged() {
+    _sendSong?.call(song);
+    notifyListeners();
   }
 
   void _set(BroadcastStatus s, {String? error}) {
@@ -197,6 +230,7 @@ class Broadcaster extends ChangeNotifier {
 
   @override
   void dispose() {
+    _nowPlaying.cancel();
     stop();
     level.dispose();
     super.dispose();

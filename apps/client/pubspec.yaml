@@ -13,6 +13,7 @@ dependencies:
     path: ../../packages/audio_stream
   flutter:
     sdk: flutter
+  http: ^1.7.0
   material_ui: ^1.14.0
   media_kit: ^1.2.6
   media_kit_libs_audio: ^1.0.7

@@ -23,11 +23,12 @@ class _HostPageState extends State<HostPage> {
   final _relay = Settings.text('host.relay', defaultRelayHost);
   final _relayPort = Settings.text('host.relayPort', defaultRelayPort);
   bool _useRelay = Settings.flag('host.useRelay', true);
+  final _song = TextEditingController();
 
   @override
   void dispose() {
     _broadcaster.dispose();
-    for (final c in [_port, _relay, _relayPort]) {
+    for (final c in [_port, _relay, _relayPort, _song]) {
       c.dispose();
     }
     super.dispose();
@@ -147,6 +148,25 @@ class _HostPageState extends State<HostPage> {
               ],
             ),
             const SizedBox(height: 8),
+            TextField(
+              controller: _song,
+              onChanged: (text) => b.typedSong = text,
+              decoration: InputDecoration(
+                labelText: 'Song shown to listeners',
+                helperText: switch (b.detectedSong) {
+                  final song? =>
+                    'Your player: ${song.label}. Type to override.',
+                  null => 'Typed here, or read from your music player.',
+                },
+                prefixIcon: const Icon(Icons.music_note),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            if (live && b.song != null) ...[
+              const SizedBox(height: 8),
+              Text('♪ ${b.song!.label}', style: theme.textTheme.titleMedium),
+            ],
+            const SizedBox(height: 16),
             if (live) ...[
               Text(
                 '${b.listeners.length} listening',

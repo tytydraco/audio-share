@@ -11,6 +11,8 @@ Radio Host ──upload──►  relay (ssh.tytydraco.xyz:8080)  ◄──liste
 - One broadcast at a time. The host publishes with `POST /publish/opus` and
   `/publish/mp3`, and keeps the relay until they stop; any other host is
   refused meanwhile.
+- The host sends the song it's playing with `POST /publish/song`
+  (`{"title": ..., "artist": ...}`); it's part of `/status`.
 - Listeners type `ssh.tytydraco.xyz:8080` into Radio Client, or open
   `http://ssh.tytydraco.xyz:8080/` in a browser. The page stays up between
   broadcasts and starts playing when a host goes live.

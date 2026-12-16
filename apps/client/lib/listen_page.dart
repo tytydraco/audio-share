@@ -77,6 +77,14 @@ class _ListenPageState extends State<ListenPage> {
               ],
             ),
             const SizedBox(height: 8),
+            if (p.song case final song?) ...[
+              Text(
+                '♪ ${song.label}',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+            ],
             Text(switch (p.status) {
               ListenStatus.stopped => 'Not listening',
               ListenStatus.connecting => 'Connecting…',

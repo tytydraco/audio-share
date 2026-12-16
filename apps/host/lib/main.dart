@@ -25,11 +25,11 @@ class RadioHostApp extends StatelessWidget {
       home: Scaffold(
         appBar: AppBar(title: const Text('Radio Host')),
         body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: const Padding(
-              padding: EdgeInsets.all(24),
-              child: HostPage(),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: const HostPage(),
             ),
           ),
         ),

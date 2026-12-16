@@ -1,5 +1,6 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
+import 'package:audio_stream/song.dart';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -101,7 +102,19 @@ class _Controls extends BaseAudioHandler {
   @override
   Future<void> stop() => _player.stop();
 
+  Song? _song;
+
   void _update() {
+    if (_player.song != _song) {
+      _song = _player.song;
+      mediaItem.add(
+        MediaItem(
+          id: 'live',
+          title: _song?.title ?? 'Radio Client',
+          artist: _song?.artist,
+        ),
+      );
+    }
     final status = _player.status;
     final on = status != ListenStatus.stopped;
     if (on == playbackState.value.playing &&

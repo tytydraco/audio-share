@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../song.dart';
 import 'listener.dart';
 import 'ogg_pages.dart';
 
@@ -52,6 +53,31 @@ class RelayPublisher {
   /// Who is listening on the relay, refreshed every few seconds.
   Stream<List<ListenerInfo>> get listenerChanges => _listeners.stream;
 
+  /// What the host is playing. Sent to the relay on every change, and again
+  /// whenever the relay's copy differs, such as after it restarts.
+  Song? get song => _song;
+  set song(Song? value) {
+    if (value == _song) return;
+    _song = value;
+    _sendSong();
+  }
+
+  Song? _song;
+
+  Future<void> _sendSong() async {
+    try {
+      final request = await _client.postUrl(relay.resolve('publish/song'));
+      request
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode(_song?.toJson()));
+      await (await request.close().timeout(
+        const Duration(seconds: 3),
+      )).drain<void>();
+    } on Object {
+      // Retried by the next status check.
+    }
+  }
+
   /// A message each time the relay rejects an upload or can't be reached.
   Stream<String> get errors => _errors.stream;
 
@@ -66,7 +92,9 @@ class RelayPublisher {
       )).close().timeout(const Duration(seconds: 3));
       if (response.statusCode != 200) return await response.drain<void>();
       final json = await response.transform(utf8.decoder).join();
-      final list = (jsonDecode(json) as Map)['listeners'];
+      final status = jsonDecode(json) as Map;
+      if (Song.fromJson(status['song']) != _song) unawaited(_sendSong());
+      final list = status['listeners'];
       if (list is List && !_listeners.isClosed) {
         _listeners.add([
           for (final l in list)

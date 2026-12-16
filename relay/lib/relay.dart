@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:audio_stream/audio_stream.dart';
@@ -8,6 +9,8 @@ import 'package:audio_stream/audio_stream.dart';
 /// * `POST /publish/opus` and `/publish/mp3`: the host's live uploads. The
 ///   broadcast exists while at least one upload is running; while it does,
 ///   any other host is refused.
+/// * `POST /publish/song`: what the host is playing, as JSON (see [Song]),
+///   or `null`. Only while a broadcast is live.
 /// * Everything else, such as `/`, `/live` and `/live.mp3`: what a [Room]
 ///   serves to listeners. The page at `/` stays up between broadcasts and
 ///   starts playing again when a host comes back.
@@ -49,6 +52,7 @@ class Relay {
   }
 
   Future<void> _publish(HttpRequest request, String kind) async {
+    if (kind == 'song') return _song(request);
     if (kind != 'opus' && kind != 'mp3') {
       return _reply(request, HttpStatus.notFound, 'Unknown stream "$kind"');
     }
@@ -76,6 +80,20 @@ class Relay {
         await live.room.close();
       }
     }
+  }
+
+  Future<void> _song(HttpRequest request) async {
+    final live = _live;
+    if (live == null) {
+      return _reply(request, HttpStatus.conflict, 'Not broadcasting');
+    }
+    try {
+      final body = await utf8.decoder.bind(request).join();
+      live.room.song = Song.fromJson(jsonDecode(body));
+    } on FormatException {
+      return _reply(request, HttpStatus.badRequest, 'Expected JSON');
+    }
+    await _reply(request, HttpStatus.ok, 'OK');
   }
 
   static Future<void> _reply(

@@ -43,11 +43,13 @@ Future<HttpClientResponse> get(String url) async {
   return request.close();
 }
 
-/// Whether the relay's status says someone is broadcasting.
-Future<bool> isLive(String base) async {
+Future<Map<String, Object?>> status(String base) async {
   final body = await (await get('$base/status')).transform(utf8.decoder).join();
-  return (jsonDecode(body) as Map)['live'] as bool;
+  return jsonDecode(body) as Map<String, Object?>;
 }
+
+/// Whether the relay's status says someone is broadcasting.
+Future<bool> isLive(String base) async => (await status(base))['live'] as bool;
 
 void main() {
   late Relay relay;
@@ -117,6 +119,23 @@ void main() {
     );
     intruder.add([1, 2, 3]);
     expect((await intruder.close()).statusCode, HttpStatus.conflict);
+  });
+
+  test('the song reaches listeners and clears when the host stops', () async {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    publisher.song = const Song(title: 'Song A', artist: 'Band');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(Song.fromJson((await status(base))['song']), publisher.song);
+
+    publisher.song = null;
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect((await status(base))['song'], isNull);
+
+    publisher.song = const Song(title: 'Song B');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await publisher.stop();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect((await status(base))['song'], isNull);
   });
 
   test(

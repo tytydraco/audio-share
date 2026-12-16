@@ -38,6 +38,23 @@ system audio ─► capture (native) ─► ffmpeg_kit ─► HTTP server ─►
 | Relay upload | `RelayPublisher` in `packages/audio_stream`: two long HTTP uploads that reconnect on their own |
 | Listen | `apps/client/lib/sync_player.dart`: buffer-based speed correction and auto-reconnect. Plays through media_kit on native platforms and a plain `<audio>` element on the web (`apps/client/lib/platform/`); audio_service keeps phones playing in the background |
 
+## Now playing
+
+Listeners see the song the host is playing, on the page, in Radio Client and
+on their lock screens. Radio Host reads it from the computer's media
+controls, so it works with Spotify, Apple Music, YouTube in a browser, VLC
+and most other players (`packages/now_playing`):
+
+- **Linux:** MPRIS over D-Bus.
+- **Windows:** the system media controls (Global System Media Transport
+  Controls).
+- **macOS:** Apple keeps Now Playing private since macOS 15.4, so Radio Host
+  runs the vendored [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter)
+  through the system's `/usr/bin/perl`, which may still read it. That needs
+  the app sandbox off. If a macOS update breaks it, songs just stop showing.
+
+The host can also type a title, which overrides what the player reports.
+
 There is no authentication: anyone who knows the address can listen. The
 host sees each listener's IP address, device and browser (from its
 User-Agent), stream format and when they joined; the same list is at

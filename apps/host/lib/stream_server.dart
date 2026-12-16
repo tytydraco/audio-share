@@ -33,6 +33,9 @@ class StreamServer {
 
   int get port => _http.port;
 
+  /// What the host is playing, shown to listeners.
+  set song(Song? value) => _room.song = value;
+
   /// Emits who is listening whenever someone joins or leaves.
   Stream<List<ListenerInfo>> get listenerChanges => _room.listenerChanges;
 

@@ -25,6 +25,9 @@ jobs:
       - name: Radio Client
         working-directory: apps/client
         run: flutter pub get && flutter analyze
+      - name: Now playing
+        working-directory: packages/now_playing
+        run: flutter pub get && flutter analyze && dbus-run-session -- flutter test
       - name: Shared stream package
         working-directory: packages/audio_stream
         run: dart pub get && dart analyze && dart test

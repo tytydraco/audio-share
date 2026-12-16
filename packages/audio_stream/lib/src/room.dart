@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'listener.dart';
+import '../song.dart';
 import 'ogg_pages.dart';
 
 /// One broadcast: an Ogg Opus and an MP3 stream, fanned out to listeners.
@@ -11,8 +12,8 @@ import 'ogg_pages.dart';
 /// Paths, relative to wherever the room is mounted:
 /// * `live`     Ogg Opus, used by the app and modern browsers.
 /// * `live.mp3` MP3, for older Safari, VLC and anything else.
-/// * `status`   `{"live": bool, "count": n, "listeners": [...]}`, see
-///   [ListenerInfo].
+/// * `status`   `{"live": bool, "count": n, "listeners": [...], "song": ...}`,
+///   see [ListenerInfo] and [Song].
 /// * (empty)    a tiny web page with a player.
 ///
 /// New listeners start at the live edge. Listeners that fall too far behind
@@ -23,6 +24,9 @@ class Room {
   Room({this.live = true});
 
   final bool live;
+
+  /// What the host is playing, if known.
+  Song? song;
   late final _opus = _OggChannel(_changed);
   late final _mp3 = _Channel(_changed);
   var _pager = OggPageSplitter();
@@ -90,6 +94,7 @@ class Room {
               'live': live,
               'count': listeners.length,
               'listeners': [for (final l in listeners) l.toJson()],
+              'song': song?.toJson(),
             }),
           );
       case '':
@@ -225,13 +230,14 @@ const _page = r'''<!doctype html>
 <title>Audio Share</title>
 <style>
 body{font:16px system-ui;background:#111;color:#eee;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}
-#air{font-weight:600;color:#888}#air.on{color:#2a9d8f}
+#air{font-weight:600;color:#888}#air.on{color:#2a9d8f}#song{color:#eee;font-size:18px;min-height:1.4em}
 button{font:600 20px system-ui;width:min(80vw,320px);padding:18px;border:0;border-radius:999px;background:#2a9d8f;color:#fff}
 p{color:#aaa}a{color:#8cf}
 </style></head>
 <body><main>
 <h1>Audio Share</h1>
 <p id="air">Checking…</p>
+<p id="song"></p>
 <button id="play">Listen</button>
 <p id="status">Tap Listen to start. You can lock your phone while listening.</p>
 <p><small>Stream links: <a href="live">Opus 192k</a> · <a href="live.mp3">MP3 320k</a></small></p>
@@ -242,6 +248,7 @@ const audio = document.getElementById('audio');
 const button = document.getElementById('play');
 const status = document.getElementById('status');
 const air = document.getElementById('air');
+const songText = document.getElementById('song');
 let listening = false, retry = 0, lastTime = -1, onAir = false, played = false;
 
 // Opus where the browser plays it (smaller and better), MP3 otherwise.
@@ -294,6 +301,7 @@ async function checkAir() {
   let s = {live: false, count: 0};
   try { s = await (await fetch('status', {cache: 'no-store'})).json(); } catch {}
   onAir = s.live;
+  showSong(s.live ? s.song : null);
   air.className = onAir ? 'on' : '';
   air.textContent = onAir
     ? '● Live · ' + s.count + ' listening'
@@ -301,6 +309,24 @@ async function checkAir() {
 }
 checkAir();
 setInterval(checkAir, 3000);
+
+// Song changes show up when listeners hear them, a buffer's length later.
+let song = '', songTimer = 0;
+function showSong(next) {
+  const label = next ? (next.artist ? next.artist + ' – ' : '') + next.title : '';
+  if (label === song) return;
+  song = label;
+  clearTimeout(songTimer);
+  songTimer = setTimeout(() => {
+    songText.textContent = label ? '♪ ' + label : '';
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: next ? next.title : 'Audio Share',
+        artist: next ? next.artist : 'Live from ' + location.host,
+      });
+    }
+  }, listening ? (target + 0.5) * 1000 : 0);
+}
 
 button.onclick = () => listening ? stop() : start();
 audio.addEventListener('playing', () => {

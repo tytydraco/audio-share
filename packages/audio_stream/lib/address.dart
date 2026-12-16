@@ -28,3 +28,6 @@ Uri _base(String address) {
   final uri = Uri.parse(text.contains('://') ? text : 'http://$text');
   return !uri.hasPort && uri.scheme == 'http' ? uri.replace(port: 8000) : uri;
 }
+
+/// The broadcast's status: whether it's live, who listens, and the song.
+String statusUrl(String address) => '${pageUrl(address)}status';
